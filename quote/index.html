@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tekton Elevators | Protected Engineering Proposal</title>
+  <title>Tekton Elevators | Protected Proposal PDF</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
       --navy: #071324;
@@ -92,7 +93,7 @@
     }
 
     .wrap {
-      max-width: 900px;
+      max-width: 960px;
       margin: 34px auto;
       padding: 0 18px 70px;
     }
@@ -101,7 +102,7 @@
       background: linear-gradient(165deg, rgba(20, 45, 79, 0.92), rgba(11, 28, 51, 0.96));
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 32px;
+      padding: 28px;
       box-shadow: 0 28px 65px rgba(0, 0, 0, 0.45);
       position: relative;
       overflow: hidden;
@@ -184,15 +185,15 @@
       min-height: 18px;
     }
 
-    .hero-row {
+    .pdf-header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 20px;
+      align-items: center;
       flex-wrap: wrap;
-      padding-bottom: 22px;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
     }
 
     .ref-tag {
@@ -203,67 +204,25 @@
       text-transform: uppercase;
     }
 
-    .client-heading {
-      margin: 6px 0;
-      font-size: 26px;
+    .pdf-title {
+      margin: 4px 0 0;
+      font-size: 20px;
       font-weight: 700;
     }
 
-    .sub-note {
-      font-size: 13px;
-      color: var(--muted);
+    #pdf-pages {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
 
-    .investment-card {
-      background: rgba(7, 19, 36, 0.85);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px 22px;
-      text-align: right;
-    }
-
-    .investment-card span {
+    .pdf-page-canvas {
+      width: 100%;
+      height: auto;
       display: block;
-      font-size: 11px;
-      color: var(--muted);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .investment-card strong {
-      display: block;
-      font-size: 28px;
-      color: var(--gold-bright);
-      margin-top: 4px;
-    }
-
-    .spec-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-      margin-bottom: 24px;
-    }
-
-    .spec-item {
-      background: rgba(7, 19, 36, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 16px 18px;
-    }
-
-    .spec-item h3 {
-      margin: 0 0 6px;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--gold);
-    }
-
-    .spec-item p {
-      margin: 0;
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--text);
+      border-radius: 10px;
+      background: #ffffff;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
 
     .footer-bar {
@@ -272,6 +231,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+      margin-top: 22px;
       padding: 14px 18px;
       border-radius: 12px;
       background: rgba(7, 19, 36, 0.78);
@@ -289,16 +249,6 @@
       display: none !important;
     }
 
-    @media (max-width: 680px) {
-      .spec-grid {
-        grid-template-columns: 1fr;
-      }
-      .investment-card {
-        width: 100%;
-        text-align: left;
-      }
-    }
-
     @media print {
       body {
         display: none !important;
@@ -312,7 +262,7 @@
       <div class="monogram">TE</div>
       <div>
         <div class="brand-name">TEKTON ELEVATORS</div>
-        <div class="brand-tag">Precision Vertical Mobility · BIS Standards Engineered</div>
+        <div class="brand-tag">Precision Vertical Mobility · Protected PDF View</div>
       </div>
     </div>
     <div class="pill" id="status-pill">Connecting...</div>
@@ -325,14 +275,21 @@
       <p>Verifying proposal status with Tekton Elevators server...</p>
     </section>
 
-    <!-- Customer Key Gate -->
+    <!-- Access Key Login Gate -->
     <section id="key-view" class="designer-card gate-box hidden">
       <div class="ref-tag" id="gate-ref">REF: TE/2026</div>
-      <h1 id="gate-client">Client Proposal</h1>
-      <p>Enter the Access Key shared by Tekton Elevators. Once unlocked, your proposal stays open across your session for <strong>5 hours</strong> before locking automatically.</p>
+      <h1 id="gate-client">Client Proposal Login</h1>
+      <p>Enter the Access Key shared by Tekton Elevators to view the proposal PDF.</p>
       <form id="unlock-form">
-        <input id="key-input" type="text" placeholder="Enter Access Key (e.g. TEK-8492)" required autocomplete="off" style="text-transform:uppercase;letter-spacing:0.08em;font-weight:700;text-align:center;" />
-        <button type="submit" class="btn-gold">Unlock 5-Hour Proposal View</button>
+        <input
+          id="key-input"
+          type="text"
+          placeholder="Enter Access Key (e.g. TEK-8492)"
+          required
+          autocomplete="off"
+          style="text-transform:uppercase;letter-spacing:0.08em;font-weight:700;text-align:center;"
+        />
+        <button type="submit" class="btn-gold">Unlock Proposal PDF</button>
         <div id="key-error" class="err"></div>
       </form>
     </section>
@@ -340,35 +297,39 @@
     <!-- Locked View + 1-Hour Re-Open Gate -->
     <section id="locked-view" class="designer-card gate-box hidden">
       <h1>Proposal Window Closed</h1>
-      <p>The 5-hour viewing window for this quotation has ended and the link is now locked.</p>
+      <p>The viewing window for this proposal has ended and the link is now locked.</p>
       <form id="reopen-form" style="margin-top:20px;">
-        <input id="reopen-input" type="password" placeholder="Tekton Re-Open Key (1-Hour Access)" required autocomplete="off" style="text-align:center;" />
+        <input
+          id="reopen-input"
+          type="password"
+          placeholder="Tekton Re-Open Key (1-Hour Access)"
+          required
+          autocomplete="off"
+          style="text-align:center;"
+        />
         <button type="submit" class="btn-outline" style="width:100%;">Re-Open for 1 Hour</button>
         <div id="reopen-error" class="err"></div>
       </form>
     </section>
 
-    <!-- Active Designer Proposal View -->
+    <!-- PDF-Only View After Access Key -->
     <section id="proposal-view" class="designer-card hidden">
-      <div class="hero-row">
+      <div class="pdf-header">
         <div>
-          <div class="ref-tag" id="p-ref">REF: TE/2026/108</div>
-          <h1 class="client-heading" id="p-client">Client Name</h1>
-          <div class="sub-note">Authorized Tekton Elevators Web Proposal · Non-Downloadable Format</div>
+          <div class="ref-tag" id="p-ref">REF: TE108</div>
+          <h1 class="pdf-title" id="p-client">Proposal Document</h1>
         </div>
-        <div class="investment-card">
-          <span>Project Investment</span>
-          <strong id="p-price">₹0,00,000</strong>
-        </div>
+        <div class="pill">Watermarked View</div>
       </div>
 
-      <div class="spec-grid" id="p-specs"></div>
+      <div id="pdf-pages"></div>
 
       <div class="footer-bar">
         <div>
-          <span class="live-dot" id="window-label">● 5-Hour Access Active:</span> Locks automatically in <strong id="timer-display">05h 00m 00s</strong>
+          <span class="live-dot" id="window-label">● Access Active:</span>
+          Locks automatically in <strong id="timer-display">05h 00m 00s</strong>
         </div>
-        <div>© Tekton Elevators · Proprietary Proposal</div>
+        <div>© Tekton Elevators · Watermarked PDF</div>
       </div>
     </section>
   </main>
@@ -376,6 +337,10 @@
   <script>
     // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW:
     const API_URL = "https://script.google.com/macros/s/AKfycbxJXO369uoSz6ipPMmjU2eF5BbMG2NtYvoCoo8Omwfe6BotPxChr2I0IM49aQPqKBmY/exec";
+    const WATERMARK_TEXT = "TEKTON ELEVATORS";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
     const params = new URLSearchParams(window.location.search);
     const quoteId = params.get("id") || "TE108";
@@ -400,7 +365,70 @@
       return `${h}h ${m}m ${s}s`;
     }
 
-    function renderProposal(data) {
+    function drawWatermarkOverCanvas(ctx, width, height, text) {
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = "#b88b3a";
+      const fontSize = Math.max(18, Math.round(width * 0.032));
+      ctx.font = `700 ${fontSize}px "Segoe UI", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const stepX = Math.max(240, fontSize * 11);
+      const stepY = Math.max(150, fontSize * 5.5);
+
+      for (let y = -height; y < height * 2; y += stepY) {
+        for (let x = -width; x < width * 2; x += stepX) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate((-30 * Math.PI) / 180);
+          ctx.fillText(text, 0, 0);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+
+    async function renderWatermarkedPdf(data) {
+      const container = document.getElementById("pdf-pages");
+      container.innerHTML = "<p style='color:var(--muted);text-align:center;'>Rendering PDF...</p>";
+
+      let source;
+      if (data.pdfBase64) {
+        const binary = atob(data.pdfBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        source = { data: bytes };
+      } else if (data.pdfUrl) {
+        source = data.pdfUrl;
+      } else {
+        container.innerHTML = "<p style='color:var(--danger);text-align:center;'>No PDF file returned for this proposal.</p>";
+        return;
+      }
+
+      const pdf = await pdfjsLib.getDocument(source).promise;
+      container.innerHTML = "";
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1.4 });
+
+        const canvas = document.createElement("canvas");
+        canvas.className = "pdf-page-canvas";
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        drawWatermarkOverCanvas(ctx, canvas.width, canvas.height, WATERMARK_TEXT);
+
+        container.appendChild(canvas);
+      }
+    }
+
+    async function openActiveProposal(data) {
       showOnly(proposalView);
       const isReopen = data.status === "REOPEN_ACTIVE";
       pill.textContent = isReopen ? "1-Hour Re-Open Active" : "5-Hour Window Active";
@@ -408,24 +436,15 @@
         ? "● 1-Hour Re-Open Active:"
         : "● 5-Hour Access Active:";
 
-      document.getElementById("p-ref").textContent = "REF: " + data.ref;
-      document.getElementById("p-client").textContent = data.client;
-      document.getElementById("p-price").textContent = data.price;
-
-      const grid = document.getElementById("p-specs");
-      grid.innerHTML = "";
-      (data.specs || []).forEach(([title, desc]) => {
-        const card = document.createElement("div");
-        card.className = "spec-item";
-        card.innerHTML = `<h3>${title}</h3><p>${desc}</p>`;
-        grid.appendChild(card);
-      });
+      document.getElementById("p-ref").textContent = "REF: " + (data.ref || quoteId);
+      document.getElementById("p-client").textContent = data.client || "Proposal PDF";
 
       if (countdownInterval) clearInterval(countdownInterval);
       const updateClock = () => {
         const left = Number(data.unlockedUntil) - Date.now();
         if (left <= 0) {
           clearInterval(countdownInterval);
+          document.getElementById("pdf-pages").innerHTML = "";
           pill.textContent = "Locked";
           showOnly(lockedView);
           return;
@@ -434,6 +453,8 @@
       };
       updateClock();
       countdownInterval = setInterval(updateClock, 1000);
+
+      await renderWatermarkedPdf(data);
     }
 
     async function callApi(key = "") {
@@ -446,14 +467,14 @@
       try {
         const data = await callApi();
         if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
-          renderProposal(data);
+          await openActiveProposal(data);
         } else if (data.status === "LOCKED") {
           pill.textContent = "Proposal Locked";
           showOnly(lockedView);
         } else if (data.status === "KEY_REQUIRED") {
           pill.textContent = "Access Key Required";
           document.getElementById("gate-ref").textContent = "REF: " + (data.ref || quoteId);
-          document.getElementById("gate-client").textContent = data.client || "Client Proposal";
+          document.getElementById("gate-client").textContent = data.client || "Client Proposal Login";
           showOnly(keyView);
         } else {
           pill.textContent = "Not Found";
@@ -463,7 +484,7 @@
       } catch (err) {
         pill.textContent = "Connection Error";
         loadingView.querySelector("h1").textContent = "Unable to Connect";
-        loadingView.querySelector("p").textContent = "Please check your internet connection and refresh.";
+        loadingView.querySelector("p").textContent = "Please check API_URL and your internet connection.";
       }
     }
 
@@ -475,7 +496,7 @@
       const data = await callApi(key);
       if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
         errEl.textContent = "";
-        renderProposal(data);
+        await openActiveProposal(data);
       } else if (data.status === "LOCKED") {
         pill.textContent = "Proposal Locked";
         showOnly(lockedView);
@@ -493,7 +514,7 @@
       if (data.status === "REOPEN_ACTIVE" || data.status === "ACTIVE") {
         errEl.textContent = "";
         document.getElementById("reopen-input").value = "";
-        renderProposal(data);
+        await openActiveProposal(data);
       } else {
         errEl.textContent = data.message || "Invalid re-open key.";
       }
