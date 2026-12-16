@@ -309,7 +309,7 @@
     <section id="mobile-view" class="designer-card gate-box hidden">
       <div class="ref-tag" id="m-ref">REF: TE/2026</div>
       <h1 id="m-client">Customer Proposal View</h1>
-      <p>Enter your mobile number to locate your proposal PDF from our records.</p>
+      <p>Step 1: Enter your mobile number to locate your proposal PDF.</p>
       <form id="mobile-form">
         <input
           id="mobile-input"
@@ -319,19 +319,27 @@
           autocomplete="off"
           style="text-align:center;letter-spacing:0.05em;font-weight:600;"
         />
-        <button type="submit" class="btn-gold">Continue to File Confirmation</button>
+        <button type="submit" class="btn-gold">Continue</button>
         <div id="mobile-error" class="err"></div>
       </form>
     </section>
 
-    <!-- Step 2: Reflect Drive PDF Name + Confirm With Verification Key -->
+    <!-- Step 2: Validate Name + Verification Key -->
     <section id="verify-view" class="designer-card gate-box hidden">
       <div class="ref-tag" id="v-ref">REF: TE/2026</div>
-      <h1 id="v-client">Confirm Proposal File</h1>
-      <p>Matched PDF file on Google Drive:</p>
+      <h1>Validate Name &amp; Verification Key</h1>
+      <p>Matched proposal file:</p>
       <div class="file-badge" id="v-filename">Proposal.pdf</div>
-      <p>Enter your Verification Key to open the watermarked PDF.</p>
+      <p>Step 2: Enter your name and verification key to view the PDF.</p>
       <form id="verify-form">
+        <input
+          id="name-input"
+          type="text"
+          placeholder="Enter Name"
+          required
+          autocomplete="off"
+          style="text-align:center;font-weight:600;"
+        />
         <input
           id="key-input"
           type="text"
@@ -340,7 +348,7 @@
           autocomplete="off"
           style="text-transform:uppercase;letter-spacing:0.08em;font-weight:700;text-align:center;"
         />
-        <button type="submit" class="btn-gold">Verify &amp; Open PDF</button>
+        <button type="submit" class="btn-gold">Validate &amp; Show PDF</button>
         <div id="key-error" class="err"></div>
       </form>
     </section>
@@ -367,7 +375,7 @@
       </form>
     </section>
 
-    <!-- PDF-Only View After Verification -->
+    <!-- Step 3: Watermarked PDF View -->
     <section id="proposal-view" class="designer-card hidden">
       <div class="pdf-header">
         <div>
@@ -538,9 +546,10 @@
       await renderWatermarkedPdf(data);
     }
 
-    async function callApi({ mobile = "", key = "" } = {}) {
+    async function callApi({ mobile = "", name = "", key = "" } = {}) {
       const qs = new URLSearchParams({ id: quoteId });
       if (mobile) qs.set("mobile", mobile);
+      if (name) qs.set("name", name);
       if (key) qs.set("key", key);
       const res = await fetch(`${API_URL}?${qs.toString()}`);
       return await res.json();
@@ -594,44 +603,62 @@
       }
 
       errEl.textContent = "Checking mobile number...";
-      const data = await callApi({ mobile });
+      try {
+        const data = await callApi({ mobile });
 
-      if (data.status === "FILE_CONFIRM") {
-        errEl.textContent = "";
-        verifiedMobile = mobile;
-        pill.textContent = "Confirm File & Key";
-        document.getElementById("v-ref").textContent = "REF: " + (data.ref || quoteId);
-        document.getElementById("v-client").textContent = data.client || "Confirm Proposal File";
-        document.getElementById("v-filename").textContent = data.fileName || "Proposal.pdf";
-        showOnly(verifyView);
-      } else if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
-        errEl.textContent = "";
-        await openActiveProposal(data);
-      } else if (data.status === "LOCKED") {
-        errEl.textContent = "";
-        pill.textContent = "Proposal Locked";
-        updateMetaDisplay(data);
-        showOnly(lockedView);
-      } else {
-        errEl.textContent = data.message || "Mobile number not matched.";
+        if (data.status === "FILE_CONFIRM") {
+          errEl.textContent = "";
+          verifiedMobile = mobile;
+          pill.textContent = "Name & Key Check";
+          document.getElementById("v-ref").textContent = "REF: " + (data.ref || quoteId);
+          document.getElementById("v-filename").textContent = data.fileName || "Proposal.pdf";
+          document.getElementById("name-input").value = "";
+          document.getElementById("key-input").value = "";
+          document.getElementById("key-error").textContent = "";
+          showOnly(verifyView);
+        } else if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
+          errEl.textContent = "";
+          await openActiveProposal(data);
+        } else if (data.status === "LOCKED") {
+          errEl.textContent = "";
+          pill.textContent = "Proposal Locked";
+          updateMetaDisplay(data);
+          showOnly(lockedView);
+        } else {
+          errEl.textContent = data.message || "Mobile number not matched.";
+        }
+      } catch (err) {
+        errEl.textContent = "Unable to verify mobile number right now.";
       }
     });
 
     document.getElementById("verify-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("key-error");
-      errEl.textContent = "Verifying key...";
+      const name = document.getElementById("name-input").value.trim();
       const key = document.getElementById("key-input").value.trim();
-      const data = await callApi({ mobile: verifiedMobile, key });
-      if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
-        errEl.textContent = "";
-        await openActiveProposal(data);
-      } else if (data.status === "LOCKED") {
-        pill.textContent = "Proposal Locked";
-        updateMetaDisplay(data);
-        showOnly(lockedView);
-      } else {
-        errEl.textContent = data.message || "Invalid verification key.";
+
+      if (name.length < 2) {
+        errEl.textContent = "Please enter your name.";
+        return;
+      }
+
+      errEl.textContent = "Validating name and key...";
+      try {
+        const data = await callApi({ mobile: verifiedMobile, name, key });
+        if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
+          errEl.textContent = "";
+          await openActiveProposal(data);
+        } else if (data.status === "LOCKED") {
+          errEl.textContent = "";
+          pill.textContent = "Proposal Locked";
+          updateMetaDisplay(data);
+          showOnly(lockedView);
+        } else {
+          errEl.textContent = data.message || "Name or verification key did not match.";
+        }
+      } catch (err) {
+        errEl.textContent = "Unable to validate name and key right now.";
       }
     });
 
@@ -640,17 +667,20 @@
       const errEl = document.getElementById("reopen-error");
       errEl.textContent = "Verifying re-open key...";
       const key = document.getElementById("reopen-input").value.trim();
-      const data = await callApi({ key });
-      if (data.status === "REOPEN_ACTIVE" || data.status === "ACTIVE") {
-        errEl.textContent = "";
-        document.getElementById("reopen-input").value = "";
-        await openActiveProposal(data);
-      } else {
-        errEl.textContent = data.message || "Invalid re-open key.";
+      try {
+        const data = await callApi({ key });
+        if (data.status === "REOPEN_ACTIVE" || data.status === "ACTIVE") {
+          errEl.textContent = "";
+          document.getElementById("reopen-input").value = "";
+          await openActiveProposal(data);
+        } else {
+          errEl.textContent = data.message || "Invalid re-open key.";
+        }
+      } catch (err) {
+        errEl.textContent = "Unable to verify re-open key right now.";
       }
     });
 
-    // Deterrents only (browsers cannot block OS screenshots, screen recorders, or phone cameras)
     document.addEventListener("contextmenu", (e) => e.preventDefault());
     document.addEventListener("copy", (e) => e.preventDefault());
     document.addEventListener("keydown", (e) => {
