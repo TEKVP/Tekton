@@ -305,11 +305,11 @@
       <p>Verifying proposal status with Tekton Elevators server...</p>
     </section>
 
-    <!-- Step 1: Mobile Number Check -->
+    <!-- Step 1: Displays Name After ID Loads + Mobile Number Check -->
     <section id="mobile-view" class="designer-card gate-box hidden">
       <div class="ref-tag" id="m-ref">REF: TE/2026</div>
       <h1 id="m-client">Customer Proposal View</h1>
-      <p>Step 1: Enter your mobile number to locate your proposal PDF.</p>
+      <p>Enter your mobile number to locate your proposal PDF.</p>
       <form id="mobile-form">
         <input
           id="mobile-input"
@@ -319,27 +319,19 @@
           autocomplete="off"
           style="text-align:center;letter-spacing:0.05em;font-weight:600;"
         />
-        <button type="submit" class="btn-gold">Continue</button>
+        <button type="submit" class="btn-gold">Continue to File Confirmation</button>
         <div id="mobile-error" class="err"></div>
       </form>
     </section>
 
-    <!-- Step 2: Validate Name + Verification Key -->
+    <!-- Step 2: Confirm File + Verification Key -->
     <section id="verify-view" class="designer-card gate-box hidden">
       <div class="ref-tag" id="v-ref">REF: TE/2026</div>
-      <h1>Validate Name &amp; Verification Key</h1>
-      <p>Matched proposal file:</p>
+      <h1 id="v-client">Confirm Proposal File</h1>
+      <p>Matched PDF file on Google Drive:</p>
       <div class="file-badge" id="v-filename">Proposal.pdf</div>
-      <p>Step 2: Enter your name and verification key to view the PDF.</p>
+      <p>Enter your Verification Key to open the watermarked PDF.</p>
       <form id="verify-form">
-        <input
-          id="name-input"
-          type="text"
-          placeholder="Enter Name"
-          required
-          autocomplete="off"
-          style="text-align:center;font-weight:600;"
-        />
         <input
           id="key-input"
           type="text"
@@ -348,7 +340,7 @@
           autocomplete="off"
           style="text-transform:uppercase;letter-spacing:0.08em;font-weight:700;text-align:center;"
         />
-        <button type="submit" class="btn-gold">Validate &amp; Show PDF</button>
+        <button type="submit" class="btn-gold">Verify &amp; Open PDF</button>
         <div id="key-error" class="err"></div>
       </form>
     </section>
@@ -427,6 +419,10 @@
     function showOnly(el) {
       [loadingView, mobileView, verifyView, lockedView, proposalView].forEach((s) => s.classList.add("hidden"));
       el.classList.remove("hidden");
+    }
+
+    function getClientName(data) {
+      return data.client || data.customerName || data.name || "Customer Proposal View";
     }
 
     function formatTime(ms) {
@@ -516,6 +512,7 @@
     }
 
     async function openActiveProposal(data) {
+      const clientName = getClientName(data);
       showOnly(proposalView);
       const isReopen = data.status === "REOPEN_ACTIVE";
       pill.textContent = isReopen ? "1-Hour Re-Open Active" : "5-Hour Window Active";
@@ -524,8 +521,8 @@
         : "● 5-Hour Access Active:";
 
       document.getElementById("p-ref").textContent = "REF: " + (data.ref || quoteId);
-      document.getElementById("p-filename").textContent = data.fileName || data.client || "Proposal PDF";
-      document.getElementById("p-client").textContent = data.client || "Watermarked View";
+      document.getElementById("p-filename").textContent = data.fileName || clientName || "Proposal PDF";
+      document.getElementById("p-client").textContent = clientName;
       updateMetaDisplay(data);
 
       if (countdownInterval) clearInterval(countdownInterval);
@@ -546,10 +543,9 @@
       await renderWatermarkedPdf(data);
     }
 
-    async function callApi({ mobile = "", name = "", key = "" } = {}) {
+    async function callApi({ mobile = "", key = "" } = {}) {
       const qs = new URLSearchParams({ id: quoteId });
       if (mobile) qs.set("mobile", mobile);
-      if (name) qs.set("name", name);
       if (key) qs.set("key", key);
       const res = await fetch(`${API_URL}?${qs.toString()}`);
       return await res.json();
@@ -575,7 +571,7 @@
         } else if (data.status === "MOBILE_REQUIRED" || data.status === "KEY_REQUIRED") {
           pill.textContent = "Mobile Verification";
           document.getElementById("m-ref").textContent = "REF: " + (data.ref || quoteId);
-          document.getElementById("m-client").textContent = data.client || "Customer Proposal View";
+          document.getElementById("m-client").textContent = getClientName(data);
           showOnly(mobileView);
         } else {
           pill.textContent = "Not Found";
@@ -609,10 +605,10 @@
         if (data.status === "FILE_CONFIRM") {
           errEl.textContent = "";
           verifiedMobile = mobile;
-          pill.textContent = "Name & Key Check";
+          pill.textContent = "Confirm File & Key";
           document.getElementById("v-ref").textContent = "REF: " + (data.ref || quoteId);
+          document.getElementById("v-client").textContent = getClientName(data);
           document.getElementById("v-filename").textContent = data.fileName || "Proposal.pdf";
-          document.getElementById("name-input").value = "";
           document.getElementById("key-input").value = "";
           document.getElementById("key-error").textContent = "";
           showOnly(verifyView);
@@ -635,17 +631,10 @@
     document.getElementById("verify-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("key-error");
-      const name = document.getElementById("name-input").value.trim();
+      errEl.textContent = "Verifying key...";
       const key = document.getElementById("key-input").value.trim();
-
-      if (name.length < 2) {
-        errEl.textContent = "Please enter your name.";
-        return;
-      }
-
-      errEl.textContent = "Validating name and key...";
       try {
-        const data = await callApi({ mobile: verifiedMobile, name, key });
+        const data = await callApi({ mobile: verifiedMobile, key });
         if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
           errEl.textContent = "";
           await openActiveProposal(data);
@@ -655,10 +644,10 @@
           updateMetaDisplay(data);
           showOnly(lockedView);
         } else {
-          errEl.textContent = data.message || "Name or verification key did not match.";
+          errEl.textContent = data.message || "Invalid verification key.";
         }
       } catch (err) {
-        errEl.textContent = "Unable to validate name and key right now.";
+        errEl.textContent = "Unable to verify key right now.";
       }
     });
 
