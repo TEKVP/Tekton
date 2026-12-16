@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tekton Elevators | Protected Engineering Proposal</title>
+  <style>
+    :root {
+      --navy: #071324;
+      --navy-card: #0e223d;
+      --navy-soft: #142d4f;
+      --gold: #d6b168;
+      --gold-bright: #ebd094;
+      --gold-tint: rgba(214, 177, 104, 0.14);
+      --text: #f4f7fb;
+      --muted: #9eb1c8;
+      --border: rgba(214, 177, 104, 0.28);
+      --ok: #34d399;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 85% 10%, rgba(214, 177, 104, 0.14), transparent 38%),
+        radial-gradient(circle at 10% 90%, rgba(28, 68, 118, 0.45), transparent 45%),
+        var(--navy);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 19, 36, 0.88);
+      backdrop-filter: blur(10px);
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .monogram {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--gold);
+      background: linear-gradient(145deg, rgba(214, 177, 104, 0.22), rgba(214, 177, 104, 0.04));
+      color: var(--gold-bright);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 15px;
+    }
+
+    .brand-name {
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      font-size: 16px;
+      color: var(--gold-bright);
+    }
+
+    .brand-tag {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--gold-tint);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 34px auto;
+      padding: 0 18px 70px;
+    }
+
+    .designer-card {
+      background: linear-gradient(165deg, rgba(20, 45, 79, 0.92), rgba(11, 28, 51, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.45);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .designer-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    }
+
+    .gate-box {
+      max-width: 440px;
+      margin: 42px auto;
+      text-align: center;
+    }
+
+    .gate-box h1 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      color: var(--gold-bright);
+    }
+
+    .gate-box p {
+      margin: 0 0 22px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: var(--navy);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 14px;
+      user-select: text;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+
+    .btn-gold {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+
+    .btn-outline {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--gold-bright);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .err {
+      color: var(--danger);
+      font-size: 13px;
+      margin-top: 10px;
+      min-height: 18px;
+    }
+
+    .hero-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .ref-tag {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .client-heading {
+      margin: 6px 0;
+      font-size: 26px;
+      font-weight: 700;
+    }
+
+    .sub-note {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .investment-card {
+      background: rgba(7, 19, 36, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 22px;
+      text-align: right;
+    }
+
+    .investment-card span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .investment-card strong {
+      display: block;
+      font-size: 28px;
+      color: var(--gold-bright);
+      margin-top: 4px;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .spec-item {
+      background: rgba(7, 19, 36, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+
+    .spec-item h3 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+    }
+
+    .spec-item p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(7, 19, 36, 0.78);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .live-dot {
+      color: var(--ok);
+      font-weight: 700;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 680px) {
+      .spec-grid {
+        grid-template-columns: 1fr;
+      }
+      .investment-card {
+        width: 100%;
+        text-align: left;
+      }
+    }
+
+    @media print {
+      body {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="monogram">TE</div>
+      <div>
+        <div class="brand-name">TEKTON ELEVATORS</div>
+        <div class="brand-tag">Precision Vertical Mobility · BIS Standards Engineered</div>
+      </div>
+    </div>
+    <div class="pill" id="status-pill">Connecting...</div>
+  </header>
+
+  <main class="wrap">
+    <!-- Loading State -->
+    <section id="loading-view" class="designer-card gate-box">
+      <h1>Loading Protected Proposal</h1>
+      <p>Verifying proposal status with Tekton Elevators server...</p>
+    </section>
+
+    <!-- Customer Key Gate -->
+    <section id="key-view" class="designer-card gate-box hidden">
+      <div class="ref-tag" id="gate-ref">REF: TE/2026</div>
+      <h1 id="gate-client">Client Proposal</h1>
+      <p>Enter the Access Key shared by Tekton Elevators. Once unlocked, your proposal stays open across your session for <strong>5 hours</strong> before locking automatically.</p>
+      <form id="unlock-form">
+        <input id="key-input" type="text" placeholder="Enter Access Key (e.g. TEK-8492)" required autocomplete="off" style="text-transform:uppercase;letter-spacing:0.08em;font-weight:700;text-align:center;" />
+        <button type="submit" class="btn-gold">Unlock 5-Hour Proposal View</button>
+        <div id="key-error" class="err"></div>
+      </form>
+    </section>
+
+    <!-- Locked View + 1-Hour Re-Open Gate -->
+    <section id="locked-view" class="designer-card gate-box hidden">
+      <h1>Proposal Window Closed</h1>
+      <p>The 5-hour viewing window for this quotation has ended and the link is now locked.</p>
+      <form id="reopen-form" style="margin-top:20px;">
+        <input id="reopen-input" type="password" placeholder="Tekton Re-Open Key (1-Hour Access)" required autocomplete="off" style="text-align:center;" />
+        <button type="submit" class="btn-outline" style="width:100%;">Re-Open for 1 Hour</button>
+        <div id="reopen-error" class="err"></div>
+      </form>
+    </section>
+
+    <!-- Active Designer Proposal View -->
+    <section id="proposal-view" class="designer-card hidden">
+      <div class="hero-row">
+        <div>
+          <div class="ref-tag" id="p-ref">REF: TE/2026/108</div>
+          <h1 class="client-heading" id="p-client">Client Name</h1>
+          <div class="sub-note">Authorized Tekton Elevators Web Proposal · Non-Downloadable Format</div>
+        </div>
+        <div class="investment-card">
+          <span>Project Investment</span>
+          <strong id="p-price">₹0,00,000</strong>
+        </div>
+      </div>
+
+      <div class="spec-grid" id="p-specs"></div>
+
+      <div class="footer-bar">
+        <div>
+          <span class="live-dot" id="window-label">● 5-Hour Access Active:</span> Locks automatically in <strong id="timer-display">05h 00m 00s</strong>
+        </div>
+        <div>© Tekton Elevators · Proprietary Proposal</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW:
+    const API_URL = "https://script.google.com/macros/s/AKfycbxJXO369uoSz6ipPMmjU2eF5BbMG2NtYvoCoo8Omwfe6BotPxChr2I0IM49aQPqKBmY/exec";
+
+    const params = new URLSearchParams(window.location.search);
+    const quoteId = params.get("id") || "TE108";
+
+    const loadingView = document.getElementById("loading-view");
+    const keyView = document.getElementById("key-view");
+    const lockedView = document.getElementById("locked-view");
+    const proposalView = document.getElementById("proposal-view");
+    const pill = document.getElementById("status-pill");
+    let countdownInterval = null;
+
+    function showOnly(el) {
+      [loadingView, keyView, lockedView, proposalView].forEach((s) => s.classList.add("hidden"));
+      el.classList.remove("hidden");
+    }
+
+    function formatTime(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${h}h ${m}m ${s}s`;
+    }
+
+    function renderProposal(data) {
+      showOnly(proposalView);
+      const isReopen = data.status === "REOPEN_ACTIVE";
+      pill.textContent = isReopen ? "1-Hour Re-Open Active" : "5-Hour Window Active";
+      document.getElementById("window-label").textContent = isReopen
+        ? "● 1-Hour Re-Open Active:"
+        : "● 5-Hour Access Active:";
+
+      document.getElementById("p-ref").textContent = "REF: " + data.ref;
+      document.getElementById("p-client").textContent = data.client;
+      document.getElementById("p-price").textContent = data.price;
+
+      const grid = document.getElementById("p-specs");
+      grid.innerHTML = "";
+      (data.specs || []).forEach(([title, desc]) => {
+        const card = document.createElement("div");
+        card.className = "spec-item";
+        card.innerHTML = `<h3>${title}</h3><p>${desc}</p>`;
+        grid.appendChild(card);
+      });
+
+      if (countdownInterval) clearInterval(countdownInterval);
+      const updateClock = () => {
+        const left = Number(data.unlockedUntil) - Date.now();
+        if (left <= 0) {
+          clearInterval(countdownInterval);
+          pill.textContent = "Locked";
+          showOnly(lockedView);
+          return;
+        }
+        document.getElementById("timer-display").textContent = formatTime(left);
+      };
+      updateClock();
+      countdownInterval = setInterval(updateClock, 1000);
+    }
+
+    async function callApi(key = "") {
+      const url = `${API_URL}?id=${encodeURIComponent(quoteId)}&key=${encodeURIComponent(key)}`;
+      const res = await fetch(url);
+      return await res.json();
+    }
+
+    async function init() {
+      try {
+        const data = await callApi();
+        if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
+          renderProposal(data);
+        } else if (data.status === "LOCKED") {
+          pill.textContent = "Proposal Locked";
+          showOnly(lockedView);
+        } else if (data.status === "KEY_REQUIRED") {
+          pill.textContent = "Access Key Required";
+          document.getElementById("gate-ref").textContent = "REF: " + (data.ref || quoteId);
+          document.getElementById("gate-client").textContent = data.client || "Client Proposal";
+          showOnly(keyView);
+        } else {
+          pill.textContent = "Not Found";
+          loadingView.querySelector("h1").textContent = "Proposal Not Found";
+          loadingView.querySelector("p").textContent = data.message || "Please verify your quote link.";
+        }
+      } catch (err) {
+        pill.textContent = "Connection Error";
+        loadingView.querySelector("h1").textContent = "Unable to Connect";
+        loadingView.querySelector("p").textContent = "Please check your internet connection and refresh.";
+      }
+    }
+
+    document.getElementById("unlock-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("key-error");
+      errEl.textContent = "Verifying key...";
+      const key = document.getElementById("key-input").value.trim();
+      const data = await callApi(key);
+      if (data.status === "ACTIVE" || data.status === "REOPEN_ACTIVE") {
+        errEl.textContent = "";
+        renderProposal(data);
+      } else if (data.status === "LOCKED") {
+        pill.textContent = "Proposal Locked";
+        showOnly(lockedView);
+      } else {
+        errEl.textContent = data.message || "Invalid access key.";
+      }
+    });
+
+    document.getElementById("reopen-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("reopen-error");
+      errEl.textContent = "Verifying re-open key...";
+      const key = document.getElementById("reopen-input").value.trim();
+      const data = await callApi(key);
+      if (data.status === "REOPEN_ACTIVE" || data.status === "ACTIVE") {
+        errEl.textContent = "";
+        document.getElementById("reopen-input").value = "";
+        renderProposal(data);
+      } else {
+        errEl.textContent = data.message || "Invalid re-open key.";
+      }
+    });
+
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("copy", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && ["s", "p", "u", "c"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
