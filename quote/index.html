@@ -208,16 +208,8 @@
       border-bottom: 1px solid var(--border);
     }
 
-    .ref-tag {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--gold);
-      text-transform: uppercase;
-    }
-
     .pdf-title {
-      margin: 4px 0 0;
+      margin: 0;
       font-size: 20px;
       font-weight: 700;
     }
@@ -295,19 +287,12 @@
         <div class="brand-tag">Precision Vertical Mobility · Protected PDF View</div>
       </div>
     </div>
-    <div class="pill" id="status-pill">Connecting...</div>
+    <div class="pill" id="status-pill">Welcome</div>
   </header>
 
   <main class="wrap">
-    <!-- Loading / Error State -->
-    <section id="loading-view" class="designer-card gate-box">
-      <h1>Welcome to Tekton Elevators</h1>
-      <p>Preparing your protected proposal access...</p>
-    </section>
-
     <!-- Step 1: Welcome + Enter Your Number -->
-    <section id="mobile-view" class="designer-card gate-box hidden">
-      <div class="ref-tag" id="m-ref">REF: TE108</div>
+    <section id="mobile-view" class="designer-card gate-box">
       <h1>Welcome to Tekton Elevators</h1>
       <p>Enter your number to continue.</p>
       <form id="mobile-form">
@@ -326,7 +311,6 @@
 
     <!-- Step 2: Shows Customer Name After Number Validation + Enter Verification Key -->
     <section id="verify-view" class="designer-card gate-box hidden">
-      <div class="ref-tag" id="v-ref">REF: TE108</div>
       <h1>Customer Verified</h1>
       <div class="customer-badge" id="v-client">Customer Name</div>
       <p id="v-limit-note">Enter your Verification Key to open the PDF for 5 minutes (up to 3 logins).</p>
@@ -370,7 +354,6 @@
     <section id="proposal-view" class="designer-card hidden">
       <div class="pdf-header">
         <div>
-          <div class="ref-tag" id="p-ref">REF: TE108</div>
           <h1 class="pdf-title" id="p-filename">Proposal Document</h1>
         </div>
         <div class="pill" id="p-client">Customer Name</div>
@@ -399,17 +382,11 @@
     const MAX_LOGINS = 3;
     const FIVE_MIN_MS = 5 * 60 * 1000;
     const ONE_HOUR_MS = 60 * 60 * 1000;
+    const SESSION_KEY = "tekton_proposal_session";
 
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    const params = new URLSearchParams(window.location.search);
-    const rawQuoteId = (params.get("id") || "").trim().toUpperCase();
-    const isValidQuoteId = /^[A-Z0-9-]{2,20}$/.test(rawQuoteId);
-    const quoteId = rawQuoteId;
-    const SESSION_KEY = `tekton_session_${quoteId}`;
-
-    const loadingView = document.getElementById("loading-view");
     const mobileView = document.getElementById("mobile-view");
     const verifyView = document.getElementById("verify-view");
     const lockedView = document.getElementById("locked-view");
@@ -421,7 +398,7 @@
     let countdownInterval = null;
 
     function showOnly(el) {
-      [loadingView, mobileView, verifyView, lockedView, proposalView].forEach((s) => s.classList.add("hidden"));
+      [mobileView, verifyView, lockedView, proposalView].forEach((s) => s.classList.add("hidden"));
       el.classList.remove("hidden");
     }
 
@@ -460,7 +437,6 @@
       document.getElementById("pdf-pages").innerHTML = "";
       verifiedMobile = "";
       pill.textContent = "Welcome";
-      document.getElementById("m-ref").textContent = "REF: " + quoteId;
       document.getElementById("mobile-input").value = "";
       document.getElementById("mobile-error").textContent = noticeMessage;
       showOnly(mobileView);
@@ -474,7 +450,7 @@
       pill.textContent = disableReopen ? "Access Denied" : "Locked";
       document.getElementById("lock-heading").textContent = disableReopen ? "Access Denied" : "Access Locked";
       document.getElementById("lock-desc").textContent =
-        messageText || "Your 3-login limit has ended. Enter a valid 1-hour passkey to re-open.";
+        messageText || "Your 3-login limit is complete. Enter a valid 1-hour passkey to re-open.";
       document.getElementById("reopen-form").classList.toggle("hidden", disableReopen);
       showOnly(lockedView);
     }
@@ -573,7 +549,6 @@
         ? "● 1-Hour Passkey Active:"
         : "● 5-Min Session Active:";
 
-      document.getElementById("p-ref").textContent = "REF: " + (data.ref || quoteId);
       document.getElementById("p-filename").textContent = data.fileName || "Proposal Document";
       document.getElementById("p-client").textContent = clientName;
       updateMetaDisplay(data);
@@ -600,7 +575,7 @@
     }
 
     async function callApi({ mobile = "", key = "", reopenKey = "" } = {}) {
-      const qs = new URLSearchParams({ id: quoteId });
+      const qs = new URLSearchParams();
       if (mobile) qs.set("mobile", mobile);
       if (key) qs.set("key", key);
       if (reopenKey) qs.set("reopenKey", reopenKey);
@@ -608,23 +583,14 @@
       return await res.json();
     }
 
-    async function init() {
-      if (!isValidQuoteId) {
-        pill.textContent = "Invalid ID";
-        loadingView.querySelector("h1").textContent = "Welcome to Tekton Elevators";
-        loadingView.querySelector("p").textContent = "Invalid proposal link. Please open a valid proposal link (for example, ?id=TE108).";
-        showOnly(loadingView);
-        return;
-      }
-
-      // Restore active in-window session on refresh without counting as a new login
+    function init() {
       const rawSaved = sessionStorage.getItem(SESSION_KEY);
       if (rawSaved) {
         try {
           const parsed = JSON.parse(rawSaved);
           if (parsed?.data && Number(parsed.data.unlockedUntil) > Date.now() && parsed.data.pdfBase64) {
             verifiedMobile = parsed.mobile || "";
-            await openActiveProposal(parsed.data, false);
+            openActiveProposal(parsed.data, false);
             return;
           }
           sessionStorage.removeItem(SESSION_KEY);
@@ -654,6 +620,7 @@
 
         if (data.status === "LOCKED" || Number(data.openCount ?? 0) >= MAX_LOGINS) {
           errEl.textContent = "";
+          verifiedMobile = mobile;
           showLockedScreen(data, "All 3 logins have been used. Enter the 1-hour passkey to re-open.", false);
           return;
         }
@@ -665,7 +632,6 @@
           currentOpenCount = used;
           const left = Math.max(0, MAX_LOGINS - used);
           pill.textContent = "Enter Verification Key";
-          document.getElementById("v-ref").textContent = "REF: " + (data.ref || quoteId);
           document.getElementById("v-client").textContent = getClientName(data);
           document.getElementById("v-limit-note").textContent =
             `Enter your Verification Key (${left} of ${MAX_LOGINS} logins remaining · 5 mins each).`;
@@ -673,7 +639,7 @@
           document.getElementById("key-error").textContent = "";
           showOnly(verifyView);
         } else {
-          errEl.textContent = data.message || "Number not matched for this proposal.";
+          errEl.textContent = data.message || "Number not matched.";
         }
       } catch (err) {
         errEl.textContent = "Unable to verify number right now.";
