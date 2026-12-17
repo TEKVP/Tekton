@@ -73,6 +73,7 @@
       bottom: 0;
       width: 50vw;
       background: linear-gradient(180deg, #0d2340 0%, #071324 55%, #0a1b33 100%);
+      border-color: var(--border);
       box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.65);
       transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 101;
@@ -488,8 +489,8 @@
   </style>
 </head>
 <body>
-  <!-- Background Audio Element (Set BACKGROUND_AUDIO_SRC when ready) -->
-  <audio id="bg-audio" loop preload="none"></audio>
+  <!-- Background Audio Element -->
+  <audio id="bg-audio" loop preload="auto"></audio>
 
   <!-- Lift Doors Opening & Mascot Greeting Intro -->
   <div id="lift-intro" aria-hidden="true">
@@ -512,6 +513,10 @@
     <div class="brand">
       <img id="github-logo" class="brand-logo" alt="Tekton Elevators Logo" />
       <div class="brand-tag">Precision Vertical Mobility</div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="audio-toggle" class="audio-btn" title="Toggle Background Audio">🔇 Audio</button>
+      <div class="pill" id="status-pill">Welcome</div>
     </div>
   </header>
 
@@ -605,8 +610,8 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbyDaIbW1pQrmNmaGznY0Sz6G8GRSlgNpp5PhrY2uz4l2LVSJ1SiYCjbCNa5FFibdSWm/exec";
     const GITHUB_LOGO_URL = "assets/logo-lock.png";
     const MASCOT_IMAGE_SRC = "assets/tekton-3d-mascot.png";
-    // Add your audio file path/URL here later (e.g. "assets/background-music.mp3")
-    const BACKGROUND_AUDIO_SRC = "quote/assets/ambient.mp3";
+    // Relative to quote/index.html -> quote/assets/ambient.mp3
+    const BACKGROUND_AUDIO_SRC = "assets/ambient.mp3";
 
     const WATERMARK_TEXT = "TEKTON ELEVATORS";
     const MAX_LOGINS = 3;
@@ -628,12 +633,26 @@
     let verifiedMobile = "";
     let currentOpenCount = 0;
     let countdownInterval = null;
+    let userInteractedForAudio = false;
 
     function updateAudioUI() {
+      if (!audioToggle) return;
       const hasTrack = Boolean(BACKGROUND_AUDIO_SRC && BACKGROUND_AUDIO_SRC.trim());
       const active = hasTrack && !bgAudio.paused;
       audioToggle.classList.toggle("playing", active);
       audioToggle.textContent = active ? "🔊 Audio On" : "🔇 Audio";
+    }
+
+    async function tryPlayAudio() {
+      if (!BACKGROUND_AUDIO_SRC || !BACKGROUND_AUDIO_SRC.trim()) return;
+      if (!bgAudio.src) {
+        bgAudio.src = BACKGROUND_AUDIO_SRC.trim();
+      }
+      bgAudio.volume = 0.25;
+      try {
+        await bgAudio.play();
+      } catch (_) {}
+      updateAudioUI();
     }
 
     function initAudio() {
@@ -643,27 +662,45 @@
       }
       updateAudioUI();
 
-      audioToggle.addEventListener("click", async () => {
-        if (!BACKGROUND_AUDIO_SRC || !BACKGROUND_AUDIO_SRC.trim()) {
-          audioToggle.textContent = "🔇 No Audio Yet";
-          setTimeout(updateAudioUI, 1400);
-          return;
-        }
-        if (!bgAudio.src) {
-          bgAudio.src = BACKGROUND_AUDIO_SRC.trim();
-        }
-        if (bgAudio.paused) {
-          try {
-            await bgAudio.play();
-          } catch (_) {}
-        } else {
-          bgAudio.pause();
-        }
-        updateAudioUI();
+      if (audioToggle) {
+        audioToggle.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          userInteractedForAudio = true;
+          if (!BACKGROUND_AUDIO_SRC || !BACKGROUND_AUDIO_SRC.trim()) {
+            audioToggle.textContent = "🔇 No Audio Yet";
+            setTimeout(updateAudioUI, 1400);
+            return;
+          }
+          if (bgAudio.paused) {
+            await tryPlayAudio();
+          } else {
+            bgAudio.pause();
+            updateAudioUI();
+          }
+        });
+      }
+
+      // Start playback on first user tap/click/key anywhere on the page
+      ["pointerdown", "keydown"].forEach((evt) => {
+        document.addEventListener(
+          evt,
+          async () => {
+            if (!userInteractedForAudio) {
+              userInteractedForAudio = true;
+              await tryPlayAudio();
+            }
+          },
+          { once: true }
+        );
       });
 
       bgAudio.addEventListener("play", updateAudioUI);
       bgAudio.addEventListener("pause", updateAudioUI);
+      bgAudio.addEventListener("error", () => {
+        if (audioToggle) {
+          audioToggle.textContent = "🔇 Audio Missing";
+        }
+      });
     }
 
     function initBrandingAndIntro() {
@@ -672,29 +709,33 @@
       const flyMascotEl = document.getElementById("fly-mascot-img");
 
       [logoEl, introMascotEl, flyMascotEl].forEach((img) => {
+        if (!img) return;
         img.addEventListener("error", () => {
           img.style.display = "none";
         });
       });
 
-      if (GITHUB_LOGO_URL && GITHUB_LOGO_URL !== "YOUR_GITHUB_LOGO_URL") {
+      if (logoEl && GITHUB_LOGO_URL && GITHUB_LOGO_URL !== "YOUR_GITHUB_LOGO_URL") {
         logoEl.src = GITHUB_LOGO_URL;
       }
 
       if (MASCOT_IMAGE_SRC) {
-        introMascotEl.src = MASCOT_IMAGE_SRC;
-        flyMascotEl.src = MASCOT_IMAGE_SRC;
+        if (introMascotEl) introMascotEl.src = MASCOT_IMAGE_SRC;
+        if (flyMascotEl) flyMascotEl.src = MASCOT_IMAGE_SRC;
       }
 
       const intro = document.getElementById("lift-intro");
-      requestAnimationFrame(() => {
-        setTimeout(() => intro.classList.add("open"), 180);
-        setTimeout(() => intro.classList.add("done"), 2550);
-      });
+      if (intro) {
+        requestAnimationFrame(() => {
+          setTimeout(() => intro.classList.add("open"), 180);
+          setTimeout(() => intro.classList.add("done"), 2550);
+        });
+      }
     }
 
     function startRandomFlyingMascot() {
       const el = document.getElementById("flying-mascot");
+      if (!el) return;
       const getSize = () => el.getBoundingClientRect().width || 84;
       let x = window.innerWidth * 0.5 - getSize() / 2;
       let y = window.innerHeight * 0.45 - getSize() / 2;
