@@ -311,7 +311,7 @@
 
     <!-- Step 2: Shows Customer Name After Number Validation + Enter Verification Key -->
     <section id="verify-view" class="designer-card gate-box hidden">
-      <h1>Customer Verified</h1>
+      <h1 id="v-heading">Welcome</h1>
       <div class="customer-badge" id="v-client">Customer Name</div>
       <form id="verify-form">
         <input
@@ -376,7 +376,7 @@
   </main>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwtsJHkmeBwW_e6RDAI_ih6PUUXUZxLCpwWb9RqxyFx2bX72wjIK5G06EIEpEQ_CHB-/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbzyV-ilDKR6zcVhkl0xqE-wfD2sfkx5pT6pfvXILqLs3iNRo9m9kEVWv1QTqbz56Tjp/exec";
     const WATERMARK_TEXT = "TEKTON ELEVATORS";
     const MAX_LOGINS = 3;
     const FIVE_MIN_MS = 5 * 60 * 1000;
@@ -402,7 +402,7 @@
     }
 
     function getClientName(data) {
-      return data.client || data.customerName || data.name || "Valued Customer";
+      return (data.client || data.customerName || data.name || "Valued Customer").trim();
     }
 
     function formatTime(ms) {
@@ -445,8 +445,12 @@
       if (countdownInterval) clearInterval(countdownInterval);
       sessionStorage.removeItem(SESSION_KEY);
       document.getElementById("pdf-pages").innerHTML = "";
-      if (data) updateMetaDisplay(data);
-      pill.textContent = disableReopen ? "Access Denied" : "Locked";
+      if (data) {
+        updateMetaDisplay(data);
+        pill.textContent = getClientName(data);
+      } else {
+        pill.textContent = disableReopen ? "Access Denied" : "Locked";
+      }
       document.getElementById("lock-heading").textContent = disableReopen ? "Access Denied" : "Access Locked";
       document.getElementById("lock-desc").textContent =
         messageText || "Your 3-login limit is complete. Enter a valid 1-hour passkey to re-open.";
@@ -543,7 +547,7 @@
       }
 
       showOnly(proposalView);
-      pill.textContent = isReopen ? "1-Hour Passkey Active" : "5-Min Session Active";
+      pill.textContent = clientName;
       document.getElementById("window-label").textContent = isReopen
         ? "● 1-Hour Passkey Active:"
         : "● 5-Min Session Active:";
@@ -601,7 +605,7 @@
       goToWelcomeNumberScreen("");
     }
 
-    // Step 1: Validate number -> show customer name & ask for Verification Key
+    // Step 1: Validate number -> show customer name in pill & heading + ask for Verification Key
     document.getElementById("mobile-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("mobile-error");
@@ -628,8 +632,10 @@
           errEl.textContent = "";
           verifiedMobile = mobile;
           currentOpenCount = Number(data.openCount ?? 0);
-          pill.textContent = "Enter Verification Key";
-          document.getElementById("v-client").textContent = getClientName(data);
+          const customerName = getClientName(data);
+          pill.textContent = customerName;
+          document.getElementById("v-heading").textContent = `Welcome, ${customerName}`;
+          document.getElementById("v-client").textContent = customerName;
           document.getElementById("key-input").value = "";
           document.getElementById("key-error").textContent = "";
           showOnly(verifyView);
