@@ -36,9 +36,126 @@
         var(--navy);
       color: var(--text);
       min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Lift Doors Intro Overlay */
+    #lift-intro {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 13, 25, 0.72);
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+
+    #lift-intro.done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .lift-door {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      width: 50vw;
+      background: linear-gradient(180deg, #0d2340 0%, #071324 55%, #0a1b33 100%);
+      border-color: var(--border);
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.65);
+      transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 101;
+    }
+
+    .lift-door.left {
+      left: 0;
+      border-right: 2px solid var(--gold);
+    }
+
+    .lift-door.right {
+      right: 0;
+      border-left: 2px solid var(--gold);
+    }
+
+    #lift-intro.open .lift-door.left {
+      transform: translateX(-100%);
+    }
+
+    #lift-intro.open .lift-door.right {
+      transform: translateX(100%);
+    }
+
+    .lift-welcome-banner {
+      position: relative;
+      z-index: 102;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 24px;
+      border-radius: 18px;
+      background: rgba(14, 34, 61, 0.94);
+      border: 1px solid var(--gold);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      transform: scale(0.85) translateY(20px);
+      opacity: 0;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+
+    #lift-intro.open .lift-welcome-banner {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    .lift-welcome-banner img {
+      width: 128px;
+      height: 128px;
+      object-fit: contain;
+    }
+
+    .speech-bubble {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.02em;
+      box-shadow: 0 8px 24px rgba(214, 177, 104, 0.35);
+    }
+
+    /* Continuous Random Flying Mascot Layer */
+    #flying-mascot-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .flying-mascot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 96px;
+      height: 96px;
+      pointer-events: none;
+      will-change: transform;
+      filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
+    }
+
+    .flying-mascot img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
     }
 
     .topbar {
+      position: relative;
+      z-index: 20;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -56,25 +173,12 @@
       gap: 14px;
     }
 
-    .monogram {
-      width: 44px;
+    .brand-logo {
       height: 44px;
-      border-radius: 12px;
-      border: 1px solid var(--gold);
-      background: linear-gradient(145deg, rgba(214, 177, 104, 0.22), rgba(214, 177, 104, 0.04));
-      color: var(--gold-bright);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      font-size: 15px;
-    }
-
-    .brand-name {
-      font-weight: 800;
-      letter-spacing: 0.12em;
-      font-size: 16px;
-      color: var(--gold-bright);
+      width: auto;
+      max-width: 190px;
+      object-fit: contain;
+      border-radius: 8px;
     }
 
     .brand-tag {
@@ -93,12 +197,19 @@
     }
 
     .wrap {
+      position: relative;
+      z-index: 15;
+      min-height: calc(100vh - 82px);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
       max-width: 960px;
-      margin: 34px auto;
-      padding: 0 18px 70px;
+      margin: 0 auto;
+      padding: 34px 18px 70px;
     }
 
     .designer-card {
+      width: 100%;
       background: linear-gradient(165deg, rgba(20, 45, 79, 0.92), rgba(11, 28, 51, 0.96));
       border: 1px solid var(--border);
       border-radius: 20px;
@@ -120,7 +231,7 @@
 
     .gate-box {
       max-width: 450px;
-      margin: 42px auto;
+      margin: 24px auto;
       text-align: center;
     }
 
@@ -279,13 +390,27 @@
   </style>
 </head>
 <body>
+  <!-- Lift Doors Opening & Mascot Greeting Intro -->
+  <div id="lift-intro" aria-hidden="true">
+    <div class="lift-door left"></div>
+    <div class="lift-door right"></div>
+    <div class="lift-welcome-banner">
+      <img id="intro-mascot-img" alt="Tekton Elevators Mascot" />
+      <div class="speech-bubble">Welcome to Tekton Elevators</div>
+    </div>
+  </div>
+
+  <!-- Continuous Random Flying Mascot -->
+  <div id="flying-mascot-layer" aria-hidden="true">
+    <div id="flying-mascot" class="flying-mascot">
+      <img id="fly-mascot-img" alt="" />
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand">
-      <div class="monogram">TE</div>
-      <div>
-        <div class="brand-name">TEKTON ELEVATORS</div>
-        <div class="brand-tag">Precision Vertical Mobility · Protected PDF View</div>
-      </div>
+      <img id="github-logo" class="brand-logo" alt="Tekton Elevators Logo" />
+      <div class="brand-tag">Precision Vertical Mobility · Protected PDF View</div>
     </div>
     <div class="pill" id="status-pill">Welcome</div>
   </header>
@@ -376,7 +501,12 @@
   </main>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbyDaIbW1pQrmNmaGznY0Sz6G8GRSlgNpp5PhrY2uz4l2LVSJ1SiYCjbCNa5FFibdSWm/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbzyV-ilDKR6zcVhkl0xqE-wfD2sfkx5pT6pfvXILqLs3iNRo9m9kEVWv1QTqbz56Tjp/exec";
+    // Replace with your raw GitHub logo URL
+    const GITHUB_LOGO_URL = "assets/logo-lock.png";
+    // Use your saved 3D mascot image path or data URL
+    const MASCOT_IMAGE_SRC = "assets/tekton-3d-mascot.png";
+
     const WATERMARK_TEXT = "TEKTON ELEVATORS";
     const MAX_LOGINS = 3;
     const FIVE_MIN_MS = 5 * 60 * 1000;
@@ -395,6 +525,59 @@
     let verifiedMobile = "";
     let currentOpenCount = 0;
     let countdownInterval = null;
+
+    function initBrandingAndIntro() {
+      const logoEl = document.getElementById("github-logo");
+      if (GITHUB_LOGO_URL && GITHUB_LOGO_URL !== "YOUR_GITHUB_LOGO_URL") {
+        logoEl.src = GITHUB_LOGO_URL;
+      }
+
+      document.getElementById("intro-mascot-img").src = MASCOT_IMAGE_SRC;
+      document.getElementById("fly-mascot-img").src = MASCOT_IMAGE_SRC;
+
+      const intro = document.getElementById("lift-intro");
+      requestAnimationFrame(() => {
+        setTimeout(() => intro.classList.add("open"), 180);
+        setTimeout(() => intro.classList.add("done"), 2550);
+      });
+    }
+
+    function startRandomFlyingMascot() {
+      const el = document.getElementById("flying-mascot");
+      const size = 96;
+      let x = window.innerWidth * 0.5 - size / 2;
+      let y = window.innerHeight * 0.45 - size / 2;
+      let targetX = x;
+      let targetY = y;
+      let phase = 0;
+
+      function pickNewTarget() {
+        const margin = 40;
+        const maxX = Math.max(margin, window.innerWidth - size - margin);
+        const maxY = Math.max(95, window.innerHeight - size - margin);
+        targetX = margin + Math.random() * (maxX - margin);
+        targetY = 95 + Math.random() * (maxY - 95);
+      }
+
+      pickNewTarget();
+      setInterval(pickNewTarget, 2600);
+
+      function step() {
+        phase += 0.05;
+        const dx = targetX - x;
+        const dy = targetY - y;
+        x += dx * 0.022;
+        y += dy * 0.022;
+
+        const bobY = Math.sin(phase) * 8;
+        const tiltDeg = Math.max(-18, Math.min(18, dx * 0.14));
+
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + bobY).toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(1)}deg)`;
+        requestAnimationFrame(step);
+      }
+
+      requestAnimationFrame(step);
+    }
 
     function showOnly(el) {
       [mobileView, verifyView, lockedView, proposalView].forEach((s) => s.classList.add("hidden"));
@@ -587,6 +770,9 @@
     }
 
     function init() {
+      initBrandingAndIntro();
+      startRandomFlyingMascot();
+
       const rawSaved = sessionStorage.getItem(SESSION_KEY);
       if (rawSaved) {
         try {
@@ -605,7 +791,6 @@
       goToWelcomeNumberScreen("");
     }
 
-    // Step 1: Validate number -> show customer name in pill & heading + ask for Verification Key
     document.getElementById("mobile-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("mobile-error");
@@ -647,7 +832,6 @@
       }
     });
 
-    // Step 2: Validate Verification Key -> open PDF & start 5-minute timer
     document.getElementById("verify-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("key-error");
@@ -669,7 +853,6 @@
       }
     });
 
-    // 1-Hour Passkey Re-Open
     document.getElementById("reopen-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("reopen-error");
