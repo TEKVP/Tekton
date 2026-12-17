@@ -137,13 +137,13 @@
       line-height: 1.6;
     }
 
-    .file-badge {
+    .customer-badge {
       background: rgba(7, 19, 36, 0.88);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px 14px;
       margin-bottom: 18px;
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 700;
       color: var(--gold-bright);
       word-break: break-word;
@@ -299,56 +299,55 @@
   </header>
 
   <main class="wrap">
-    <!-- Loading / Access Denied State -->
+    <!-- Loading / Error State -->
     <section id="loading-view" class="designer-card gate-box">
-      <h1>Loading Protected Proposal</h1>
-      <p>Verifying proposal status with Tekton Elevators server...</p>
+      <h1>Welcome to Tekton Elevators</h1>
+      <p>Preparing your protected proposal access...</p>
     </section>
 
-    <!-- Step 1: Displays Customer Name + Mobile Number Check -->
+    <!-- Step 1: Welcome + Enter Your Number -->
     <section id="mobile-view" class="designer-card gate-box hidden">
-      <div class="ref-tag" id="m-ref">REF: TE/2026</div>
-      <h1 id="m-client">Customer Proposal View</h1>
-      <p>Enter your registered mobile number to continue.</p>
+      <div class="ref-tag" id="m-ref">REF: TE108</div>
+      <h1>Welcome to Tekton Elevators</h1>
+      <p>Enter your number to continue.</p>
       <form id="mobile-form">
         <input
           id="mobile-input"
           type="tel"
-          placeholder="Enter Mobile Number"
+          placeholder="Enter your number"
           required
           autocomplete="off"
           style="text-align:center;letter-spacing:0.05em;font-weight:600;"
         />
-        <button type="submit" class="btn-gold">Continue to Verification</button>
+        <button type="submit" class="btn-gold">Continue</button>
         <div id="mobile-error" class="err"></div>
       </form>
     </section>
 
-    <!-- Step 2: Confirm File + Verification Key (Max 3 Logins) -->
+    <!-- Step 2: Shows Customer Name After Number Validation + Enter Verification Key -->
     <section id="verify-view" class="designer-card gate-box hidden">
-      <div class="ref-tag" id="v-ref">REF: TE/2026</div>
-      <h1 id="v-client">Confirm Proposal File</h1>
-      <p>Matched PDF file on Google Drive:</p>
-      <div class="file-badge" id="v-filename">Proposal.pdf</div>
-      <p id="v-limit-note">Enter your Verification Key (Max 3 logins · 5 mins each).</p>
+      <div class="ref-tag" id="v-ref">REF: TE108</div>
+      <h1>Customer Verified</h1>
+      <div class="customer-badge" id="v-client">Customer Name</div>
+      <p id="v-limit-note">Enter your Verification Key to open the PDF for 5 minutes (up to 3 logins).</p>
       <form id="verify-form">
         <input
           id="key-input"
           type="text"
-          placeholder="Enter Verification Key (e.g. TEK-8492)"
+          placeholder="Enter your Verification Key"
           required
           autocomplete="off"
           style="text-transform:uppercase;letter-spacing:0.08em;font-weight:700;text-align:center;"
         />
-        <button type="submit" class="btn-gold">Verify &amp; Open PDF (5 Mins)</button>
+        <button type="submit" class="btn-gold">Verify &amp; Open PDF</button>
         <div id="key-error" class="err"></div>
       </form>
     </section>
 
-    <!-- Locked View + 1-Hour Re-Open Passkey Gate -->
+    <!-- Locked View (After 3 Logins Used or 1-Hour Passkey Expired) -->
     <section id="locked-view" class="designer-card gate-box hidden">
       <h1 id="lock-heading">Access Locked</h1>
-      <p id="lock-desc">Your 3-login limit or active access window has ended. Enter the 1-hour passkey from Tekton Elevators to re-open.</p>
+      <p id="lock-desc">Your 3-login limit is complete. Enter the 1-hour passkey from Tekton Elevators to re-open.</p>
       <div class="meta-strip" style="justify-content:center;gap:18px;">
         <div>Opened: <strong id="lock-opened-at">—</strong></div>
         <div>Logins Used: <strong id="lock-open-count">0 / 3</strong></div>
@@ -357,7 +356,7 @@
         <input
           id="reopen-input"
           type="password"
-          placeholder="Tekton 1-Hour Passkey"
+          placeholder="Enter 1-Hour Passkey"
           required
           autocomplete="off"
           style="text-align:center;"
@@ -367,14 +366,14 @@
       </form>
     </section>
 
-    <!-- Step 3: Watermarked PDF View -->
+    <!-- Step 3: Watermarked PDF Viewer (5-Min Session Timer) -->
     <section id="proposal-view" class="designer-card hidden">
       <div class="pdf-header">
         <div>
           <div class="ref-tag" id="p-ref">REF: TE108</div>
           <h1 class="pdf-title" id="p-filename">Proposal Document</h1>
         </div>
-        <div class="pill" id="p-client">Watermarked View</div>
+        <div class="pill" id="p-client">Customer Name</div>
       </div>
 
       <div class="meta-strip">
@@ -386,8 +385,8 @@
 
       <div class="footer-bar">
         <div>
-          <span class="live-dot" id="window-label">● 5-Min Access Active:</span>
-          Locks automatically in <strong id="timer-display">05m 00s</strong>
+          <span class="live-dot" id="window-label">● 5-Min Session Active:</span>
+          Session ends in <strong id="timer-display">05m 00s</strong>
         </div>
         <div>© Tekton Elevators · Watermarked PDF</div>
       </div>
@@ -418,6 +417,7 @@
     const pill = document.getElementById("status-pill");
 
     let verifiedMobile = "";
+    let currentOpenCount = 0;
     let countdownInterval = null;
 
     function showOnly(el) {
@@ -426,7 +426,7 @@
     }
 
     function getClientName(data) {
-      return data.client || data.customerName || data.name || "Customer Proposal View";
+      return data.client || data.customerName || data.name || "Valued Customer";
     }
 
     function formatTime(ms) {
@@ -445,12 +445,38 @@
 
     function updateMetaDisplay(data) {
       const openedText = formatOpenTime(data);
-      const countVal = Number(data.openCount ?? 0);
+      const countVal = Number(data.openCount ?? currentOpenCount ?? 0);
+      currentOpenCount = countVal;
       const countText = `${countVal} / ${MAX_LOGINS}`;
       document.getElementById("p-opened-at").textContent = openedText;
       document.getElementById("p-open-count").textContent = countText;
       document.getElementById("lock-opened-at").textContent = openedText;
       document.getElementById("lock-open-count").textContent = countText;
+    }
+
+    function goToWelcomeNumberScreen(noticeMessage = "") {
+      if (countdownInterval) clearInterval(countdownInterval);
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById("pdf-pages").innerHTML = "";
+      verifiedMobile = "";
+      pill.textContent = "Welcome";
+      document.getElementById("m-ref").textContent = "REF: " + quoteId;
+      document.getElementById("mobile-input").value = "";
+      document.getElementById("mobile-error").textContent = noticeMessage;
+      showOnly(mobileView);
+    }
+
+    function showLockedScreen(data, messageText, disableReopen = false) {
+      if (countdownInterval) clearInterval(countdownInterval);
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById("pdf-pages").innerHTML = "";
+      if (data) updateMetaDisplay(data);
+      pill.textContent = disableReopen ? "Access Denied" : "Locked";
+      document.getElementById("lock-heading").textContent = disableReopen ? "Access Denied" : "Access Locked";
+      document.getElementById("lock-desc").textContent =
+        messageText || "Your 3-login limit has ended. Enter a valid 1-hour passkey to re-open.";
+      document.getElementById("reopen-form").classList.toggle("hidden", disableReopen);
+      showOnly(lockedView);
     }
 
     function drawWatermarkOverCanvas(ctx, width, height, text) {
@@ -516,26 +542,21 @@
       }
     }
 
-    function denyAccessAfterExpiry(messageText) {
-      if (countdownInterval) clearInterval(countdownInterval);
-      sessionStorage.removeItem(SESSION_KEY);
-      document.getElementById("pdf-pages").innerHTML = "";
-      pill.textContent = "Access Ended";
-      document.getElementById("lock-heading").textContent = "Access Expired";
-      document.getElementById("lock-desc").textContent =
-        messageText || "Viewing window ended. Enter a valid 1-hour passkey from Tekton Elevators to re-open.";
-      showOnly(lockedView);
-    }
-
     async function openActiveProposal(data, saveSession = true) {
       const clientName = getClientName(data);
       const isReopen = data.status === "REOPEN_ACTIVE";
       const now = Date.now();
-      const fallbackDuration = isReopen ? ONE_HOUR_MS : FIVE_MIN_MS;
-      const unlockedUntil = Number(data.unlockedUntil) || (now + fallbackDuration);
+      const duration = isReopen ? ONE_HOUR_MS : FIVE_MIN_MS;
+      const unlockedUntil = Number(data.unlockedUntil) || (now + duration);
 
       if (unlockedUntil <= now) {
-        denyAccessAfterExpiry("Viewing window has already expired.");
+        if (isReopen) {
+          showLockedScreen(data, "Your 1-hour access window has finished. File access is now denied.", true);
+        } else if (Number(data.openCount ?? currentOpenCount) >= MAX_LOGINS) {
+          showLockedScreen(data, "All 3 logins have been used. Enter a 1-hour passkey to re-open.", false);
+        } else {
+          goToWelcomeNumberScreen("5-minute session expired. Please enter your number to relogin.");
+        }
         return;
       }
 
@@ -547,13 +568,13 @@
       }
 
       showOnly(proposalView);
-      pill.textContent = isReopen ? "1-Hour Passkey Active" : "5-Min Window Active";
+      pill.textContent = isReopen ? "1-Hour Passkey Active" : "5-Min Session Active";
       document.getElementById("window-label").textContent = isReopen
         ? "● 1-Hour Passkey Active:"
-        : "● 5-Min Access Active:";
+        : "● 5-Min Session Active:";
 
       document.getElementById("p-ref").textContent = "REF: " + (data.ref || quoteId);
-      document.getElementById("p-filename").textContent = data.fileName || clientName || "Proposal PDF";
+      document.getElementById("p-filename").textContent = data.fileName || "Proposal Document";
       document.getElementById("p-client").textContent = clientName;
       updateMetaDisplay(data);
 
@@ -561,11 +582,13 @@
       const updateClock = () => {
         const left = unlockedUntil - Date.now();
         if (left <= 0) {
-          denyAccessAfterExpiry(
-            isReopen
-              ? "Your 1-hour passkey access has ended. File access is now denied."
-              : "Your 5-minute viewing window has ended. Re-verify (up to 3 logins) or enter a 1-hour passkey."
-          );
+          if (isReopen) {
+            showLockedScreen(data, "Your 1-hour access window has finished. File access is now denied.", true);
+          } else if (currentOpenCount >= MAX_LOGINS) {
+            showLockedScreen(data, "All 3 logins have been used. Enter a 1-hour passkey to re-open.", false);
+          } else {
+            goToWelcomeNumberScreen("5-minute session finished. Enter your number to relogin.");
+          }
           return;
         }
         document.getElementById("timer-display").textContent = formatTime(left);
@@ -588,8 +611,8 @@
     async function init() {
       if (!isValidQuoteId) {
         pill.textContent = "Invalid ID";
-        loadingView.querySelector("h1").textContent = "Invalid Proposal ID";
-        loadingView.querySelector("p").textContent = "Open this link with a valid proposal ID (for example, ?id=TE108).";
+        loadingView.querySelector("h1").textContent = "Welcome to Tekton Elevators";
+        loadingView.querySelector("p").textContent = "Invalid proposal link. Please open a valid proposal link (for example, ?id=TE108).";
         showOnly(loadingView);
         return;
       }
@@ -610,31 +633,10 @@
         }
       }
 
-      try {
-        const data = await callApi();
-        if (data.status === "LOCKED" || Number(data.openCount ?? 0) >= MAX_LOGINS) {
-          pill.textContent = "Locked";
-          updateMetaDisplay(data);
-          showOnly(lockedView);
-        } else if (data.status === "MOBILE_REQUIRED" || data.status === "KEY_REQUIRED" || data.client || data.customerName) {
-          pill.textContent = "Mobile Check";
-          document.getElementById("m-ref").textContent = "REF: " + (data.ref || quoteId);
-          document.getElementById("m-client").textContent = getClientName(data);
-          showOnly(mobileView);
-        } else {
-          pill.textContent = "Not Found";
-          loadingView.querySelector("h1").textContent = "Proposal Not Found";
-          loadingView.querySelector("p").textContent = data.message || "Please verify your quote link.";
-          showOnly(loadingView);
-        }
-      } catch (err) {
-        pill.textContent = "Connection Error";
-        loadingView.querySelector("h1").textContent = "Unable to Connect";
-        loadingView.querySelector("p").textContent = "Please check API_URL and your internet connection.";
-        showOnly(loadingView);
-      }
+      goToWelcomeNumberScreen("");
     }
 
+    // Step 1: Validate number -> show customer name & ask for Verification Key
     document.getElementById("mobile-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("mobile-error");
@@ -642,41 +644,43 @@
       const digitsOnly = mobile.replace(/\D+/g, "");
 
       if (digitsOnly.length < 7) {
-        errEl.textContent = "Please enter a valid mobile number.";
+        errEl.textContent = "Please enter a valid number.";
         return;
       }
 
-      errEl.textContent = "Checking mobile number...";
+      errEl.textContent = "Checking your number...";
       try {
         const data = await callApi({ mobile });
 
-        if (data.status === "FILE_CONFIRM" || data.status === "KEY_REQUIRED") {
+        if (data.status === "LOCKED" || Number(data.openCount ?? 0) >= MAX_LOGINS) {
+          errEl.textContent = "";
+          showLockedScreen(data, "All 3 logins have been used. Enter the 1-hour passkey to re-open.", false);
+          return;
+        }
+
+        if (data.status === "FILE_CONFIRM" || data.status === "KEY_REQUIRED" || data.client || data.customerName) {
           errEl.textContent = "";
           verifiedMobile = mobile;
           const used = Number(data.openCount ?? 0);
+          currentOpenCount = used;
           const left = Math.max(0, MAX_LOGINS - used);
-          pill.textContent = "Verification Key";
+          pill.textContent = "Enter Verification Key";
           document.getElementById("v-ref").textContent = "REF: " + (data.ref || quoteId);
           document.getElementById("v-client").textContent = getClientName(data);
-          document.getElementById("v-filename").textContent = data.fileName || "Proposal.pdf";
           document.getElementById("v-limit-note").textContent =
-            `Enter Verification Key (${left} of ${MAX_LOGINS} logins remaining · 5 mins per login).`;
+            `Enter your Verification Key (${left} of ${MAX_LOGINS} logins remaining · 5 mins each).`;
           document.getElementById("key-input").value = "";
           document.getElementById("key-error").textContent = "";
           showOnly(verifyView);
-        } else if (data.status === "LOCKED" || Number(data.openCount ?? 0) >= MAX_LOGINS) {
-          errEl.textContent = "";
-          pill.textContent = "Locked";
-          updateMetaDisplay(data);
-          showOnly(lockedView);
         } else {
-          errEl.textContent = data.message || "Mobile number not matched.";
+          errEl.textContent = data.message || "Number not matched for this proposal.";
         }
       } catch (err) {
-        errEl.textContent = "Unable to verify mobile number right now.";
+        errEl.textContent = "Unable to verify number right now.";
       }
     });
 
+    // Step 2: Validate Verification Key -> open PDF & start 5-minute timer
     document.getElementById("verify-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("key-error");
@@ -689,9 +693,7 @@
           await openActiveProposal(data, true);
         } else if (data.status === "LOCKED" || Number(data.openCount ?? 0) >= MAX_LOGINS) {
           errEl.textContent = "";
-          pill.textContent = "Locked";
-          updateMetaDisplay(data);
-          showOnly(lockedView);
+          showLockedScreen(data, "All 3 logins have been used. Enter the 1-hour passkey to re-open.", false);
         } else {
           errEl.textContent = data.message || "Invalid verification key.";
         }
@@ -700,6 +702,7 @@
       }
     });
 
+    // 1-Hour Passkey Re-Open
     document.getElementById("reopen-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("reopen-error");
@@ -712,7 +715,7 @@
           document.getElementById("reopen-input").value = "";
           await openActiveProposal(data, true);
         } else {
-          errEl.textContent = data.message || "Invalid or expired passkey. Access denied.";
+          errEl.textContent = data.message || "Invalid or expired passkey.";
         }
       } catch (err) {
         errEl.textContent = "Unable to verify passkey right now.";
