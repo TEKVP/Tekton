@@ -256,7 +256,7 @@
       }
     }
 
-    /    /* ------------------------------------------------------------
+    /       /* ------------------------------------------------------------
        OPEN / CLOSE
        ------------------------------------------------------------ */
 
@@ -266,10 +266,22 @@
     var closeHideTimer = null;
 
     function clearChatTimers() {
-      if (openDoorTimer) { window.clearTimeout(openDoorTimer); openDoorTimer = null; }
-      if (focusTimer) { window.clearTimeout(focusTimer); focusTimer = null; }
-      if (welcomeTimer) { window.clearTimeout(welcomeTimer); welcomeTimer = null; }
-      if (closeHideTimer) { window.clearTimeout(closeHideTimer); closeHideTimer = null; }
+      if (openDoorTimer !== null) {
+        window.clearTimeout(openDoorTimer);
+        openDoorTimer = null;
+      }
+      if (focusTimer !== null) {
+        window.clearTimeout(focusTimer);
+        focusTimer = null;
+      }
+      if (welcomeTimer !== null) {
+        window.clearTimeout(welcomeTimer);
+        welcomeTimer = null;
+      }
+      if (closeHideTimer !== null) {
+        window.clearTimeout(closeHideTimer);
+        closeHideTimer = null;
+      }
     }
 
     function openChat() {
@@ -283,7 +295,7 @@
 
       if (!alreadyOpen) {
         modal.classList.remove('doors-open');
-        void modal.offsetWidth; // force reflow so CSS transition reliably runs
+        void modal.offsetWidth;
         openDoorTimer = window.setTimeout(function () {
           modal.classList.add('doors-open');
         }, 120);
@@ -301,7 +313,9 @@
         welcomeShown = true;
 
         welcomeTimer = window.setTimeout(function () {
-          if (!modal.classList.contains('is-active')) return;
+          if (!modal.classList.contains('is-active')) {
+            return;
+          }
 
           appendMessage(
             'bot',
@@ -321,7 +335,10 @@
 
     function closeChat() {
       clearChatTimers();
-      stopSpeech();
+
+      if (typeof stopSpeech === 'function') {
+        stopSpeech();
+      }
 
       modal.classList.remove('doors-open');
 
@@ -330,6 +347,7 @@
         modal.setAttribute('aria-hidden', 'true');
       }, 850);
     }
+
 
 
     /* ------------------------------------------------------------
