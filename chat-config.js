@@ -7,6 +7,7 @@ window.TEKTON_CHAT = {
 
   mode: 'hybrid',
 
+  // Confirm this is your active Google Apps Script /exec URL
   proxyUrl:
     'https://script.google.com/macros/s/AKfycbzyC5W_4RxBC_NTLTnamk_UB-RVk3MHJ4aHMM_amtEiA6lxfVYalA-1GfNqrDt5fQw/exec',
 
@@ -43,6 +44,17 @@ window.TEKTON_CHAT = {
     'info@tektonelevators.com',
 
   whatsapp:
-    '918925448131'
+    '918925448131',
+
+  // Added for mascot & free Web Speech voice
+  logo:
+    './assets/logo-full.png',
+
+  mascot:
+    './assets/tekton-mascot.png',
+
+  voiceEnabled: true,
+
+  voiceLang: 'en-IN' // Change to 'ta-IN' for Tamil voice
 
 };
