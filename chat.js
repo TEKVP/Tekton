@@ -61,19 +61,23 @@
     var knowledgeLoaded = false;
     var locationsLoaded = false;
 
-    var lead = {
-      requirement: '',
-      capacity: '',
-      floors: '',
-      shaftSize: '',
-      installationType: '',
-      location: '',
-      district: '',
-      state: '',
-      name: '',
-      mobile: '',
-      leadSaved: false
-    };
+    function createEmptyLead() {
+      return {
+        requirement: '',
+        capacity: '',
+        floors: '',
+        shaftSize: '',
+        installationType: '',
+        location: '',
+        district: '',
+        state: '',
+        name: '',
+        mobile: '',
+        leadSaved: false
+      };
+    }
+
+    var lead = createEmptyLead();
 
     /* ------------------------------------------------------------
        FREE VOICE ASSISTANT (WEB SPEECH API)
@@ -153,8 +157,8 @@
           }
 
           input.value = transcript;
-          input.value = '';
           processUserMessage(transcript);
+          input.value = '';
         };
 
         micBtn.addEventListener('click', function () {
@@ -256,7 +260,9 @@
       }
     }
 
- /*OPEN / CLOSE*/
+    /* ------------------------------------------------------------
+       OPEN / CLOSE
+       ------------------------------------------------------------ */
 
     var openDoorTimer = null;
     var focusTimer = null;
@@ -345,8 +351,6 @@
         modal.setAttribute('aria-hidden', 'true');
       }, 850);
     }
-
-
 
     /* ------------------------------------------------------------
        MENUS
@@ -863,7 +867,7 @@
     async function loadKnowledge() {
       if (knowledgeLoaded) return knowledge;
       try {
-        var response = await fetch(knowledgeFile + '?v=20260914-final1', {
+        var response = await fetch(knowledgeFile, {
           method: 'GET',
           cache: 'no-store'
         });
@@ -880,7 +884,7 @@
     async function loadLocations() {
       if (locationsLoaded) return locations;
       try {
-        var response = await fetch(locationFile + '?v=20260914-final1', {
+        var response = await fetch(locationFile, {
           method: 'GET',
           cache: 'no-store'
         });
@@ -984,6 +988,8 @@
               clientName: lead.name,
               clientPhone: lead.mobile,
               siteLocation: lead.location,
+              district: lead.district,
+              state: lead.state,
               floors: lead.floors,
               shaftSize: lead.shaftSize,
               requirement: lead.requirement,
@@ -1273,13 +1279,19 @@
       }
 
       if (state === 'saved') {
+        if (value.indexOf('new enquiry') !== -1 || value.indexOf('start over') !== -1) {
+          lead = createEmptyLead();
+          showMainMenu();
+          return;
+        }
+
         var savedAnswer = await faqAnswer(text);
         if (savedAnswer) {
           appendMessage('bot', savedAnswer);
         } else {
           appendMessage(
             'bot',
-            'Your Tekton enquiry has already been recorded. You can continue asking about lift specifications.'
+            'Your Tekton enquiry has already been recorded. You can continue asking about lift specifications or type "new enquiry".'
           );
         }
         return;
@@ -1374,4 +1386,3 @@
     start();
   }
 })();
-```[cite: 4, 5]
