@@ -79,100 +79,145 @@
 
     var lead = createEmptyLead();
 
-    /* ------------------------------------------------------------
-       FREE VOICE ASSISTANT (WEB SPEECH API)
+    /*    /* ------------------------------------------------------------
+       CONVERSATIONAL VOICE ASSISTANT (BEST FEMALE VOICE + CLEANUP)
        ------------------------------------------------------------ */
 
     var SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     var recognition = null;
+    var selectedFemaleVoice = null;
+    var currentAudio = null;
+
+    function pickBestFemaleVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      var voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+
+      var preferredNames = [
+        'google uk english female',
+        'microsoft neerja',
+        'microsoft aria',
+        'microsoft jenny',
+        'google us english',
+        'samantha',
+        'veena',
+        'lekha',
+        'serena',
+        'karen'
+      ];
+
+      var langPrefix = normalise(voiceLang).split('-')[0] || 'en';
+
+      function scoreVoice(v) {
+        var name = normalise(v.name);
+        var lang = normalise(v.lang);
+        var score = 0;
+
+        if (lang === normalise(voiceLang)) score += 30;
+        else if (lang.indexOf(langPrefix + '-') === 0) score += 20;
+
+        if (/neural|natural|online|enhanced|premium|wavenet|journey|chirp/.test(name)) {
+          score += 35;
+        }
+        if (/female|woman|girl|samantha|neerja|aria|jenny|serena|veena|lekha|karen/.test(name)) {
+          score += 25;
+        }
+        for (var i = 0; i < preferredNames.length; i++) {
+          if (name.indexOf(preferredNames[i]) !== -1) {
+            score += (preferredNames.length - i) * 2;
+            break;
+          }
+        }
+        if (/male|david|mark|ravi|prabhat|guy|daniel/.test(name)) {
+          score -= 40;
+        }
+        return score;
+      }
+
+      voices.sort(function (a, b) {
+        return scoreVoice(b) - scoreVoice(a);
+      });
+
+      return voices[0] || null;
+    }
+
+    if ('speechSynthesis' in window) {
+      selectedFemaleVoice = pickBestFemaleVoice();
+      window.speechSynthesis.onvoiceschanged = function () {
+        selectedFemaleVoice = pickBestFemaleVoice();
+      };
+    }
+
+    function formatForNaturalSpeech(text) {
+      return String(text || '')
+        .replace(/•/g, ', ')
+        .replace(/\s*—\s*/g, ', ')
+        .replace(/\n+/g, '. ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
 
     function stopSpeech() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+      }
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     }
 
-    function speakReply(text) {
-      if (!voiceOutEnabled || !('speechSynthesis' in window) || !text) {
-        return;
-      }
+    async function speakReply(text) {
+      if (!voiceOutEnabled || !text) return;
+
+      var spokenText = formatForNaturalSpeech(text);
+      if (!spokenText) return;
 
       stopSpeech();
-      var utterance = new SpeechSynthesisUtterance(String(text));
-      utterance.lang = voiceLang;
-      utterance.rate = 1.0;
+
+      // Optional: if you wire a TTS endpoint in chat-config.js (e.g. config.ttsUrl),
+      // use neural audio first for Gemini-like warmth.
+      if (config.ttsUrl) {
+        try {
+          var res = await fetch(String(config.ttsUrl), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: spokenText, lang: voiceLang })
+          });
+          if (res.ok) {
+            var blob = await res.blob();
+            var url = URL.createObjectURL(blob);
+            currentAudio = new Audio(url);
+            currentAudio.onended = function () {
+              URL.revokeObjectURL(url);
+              currentAudio = null;
+            };
+            await currentAudio.play();
+            return;
+          }
+        } catch (err) {
+          // Fall back silently to browser speechSynthesis
+        }
+      }
+
+      if (!('speechSynthesis' in window)) return;
+
+      var utterance = new SpeechSynthesisUtterance(spokenText);
+      var voice = selectedFemaleVoice || pickBestFemaleVoice();
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang || voiceLang;
+      } else {
+        utterance.lang = voiceLang;
+      }
+
+      // Slightly warmer, conversational pacing than default 1.0 / 1.0
+      utterance.rate = Number(config.voiceRate || 0.96);
+      utterance.pitch = Number(config.voicePitch || 1.08);
+
       window.speechSynthesis.speak(utterance);
-    }
-
-    if (voiceToggle) {
-      if (!('speechSynthesis' in window)) {
-        voiceToggle.style.display = 'none';
-      } else {
-        voiceToggle.classList.toggle('is-muted', !voiceOutEnabled);
-        voiceToggle.textContent = voiceOutEnabled ? '🔊' : '🔇';
-
-        voiceToggle.addEventListener('click', function () {
-          voiceOutEnabled = !voiceOutEnabled;
-          voiceToggle.classList.toggle('is-muted', !voiceOutEnabled);
-          voiceToggle.textContent = voiceOutEnabled ? '🔊' : '🔇';
-          if (!voiceOutEnabled) {
-            stopSpeech();
-          }
-        }, false);
-      }
-    }
-
-    if (micBtn) {
-      if (!SpeechRecognition) {
-        micBtn.style.display = 'none';
-      } else {
-        recognition = new SpeechRecognition();
-        recognition.lang = voiceLang;
-        recognition.interimResults = false;
-        recognition.continuous = false;
-
-        recognition.onstart = function () {
-          micBtn.classList.add('is-listening');
-        };
-
-        recognition.onend = function () {
-          micBtn.classList.remove('is-listening');
-        };
-
-        recognition.onerror = function () {
-          micBtn.classList.remove('is-listening');
-        };
-
-        recognition.onresult = function (event) {
-          var transcript =
-            event.results &&
-            event.results[0] &&
-            event.results[0][0]
-              ? String(event.results[0][0].transcript || '').trim()
-              : '';
-
-          if (!transcript) {
-            return;
-          }
-
-          input.value = transcript;
-          processUserMessage(transcript);
-          input.value = '';
-        };
-
-        micBtn.addEventListener('click', function () {
-          if (processing) {
-            return;
-          }
-
-          try {
-            recognition.start();
-          } catch (error) {
-            recognition.stop();
-          }
-        }, false);
-      }
     }
 
     /* ------------------------------------------------------------
