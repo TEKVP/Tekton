@@ -4,6 +4,7 @@
    ================================================================ */
 
 window.TEKTON_CHAT = {
+  specsPageUrl: '#specifications',
 
   mode: 'hybrid',
 
@@ -55,6 +56,7 @@ window.TEKTON_CHAT = {
 
   voiceEnabled: true,
 
-  voiceLang: 'en-IN' // Change to 'ta-IN' for Tamil voice
-
+  voiceLang: 'en-IN', // Default fallback; chat.js switches between en-IN and ta-IN
+  voiceRate: 0.96,
+  voicePitch: 1.07
 };
