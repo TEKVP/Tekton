@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var INIT_KEY = '__TEKTON_ASSIST_AI_V7__';
+  var INIT_KEY = '__TEKTON_ASSIST_AI_V8__';
   if (window[INIT_KEY]) return;
   window[INIT_KEY] = true;
 
@@ -11,6 +11,8 @@
     var specsPageUrl = String(config.specsPageUrl || '#specifications').trim();
     var maxChars = Number(config.maxChars || 800);
     var voiceEnabled = config.voiceEnabled !== false;
+    var phoneDisplay = String(config.phoneDisplay || '+91 89254 48131');
+    var servicePhoneDisplay = String(config.servicePhoneDisplay || '+91 95001 58530');
 
     var fabBtn = document.getElementById('aiFabBtn');
     var modal = document.getElementById('aiLiftModal');
@@ -35,23 +37,30 @@
     var isListening = false;
 
     var lead = {
+      name: '',
+      mobile: '',
+      location: '',
       requirement: '',
       capacity: '',
-      floors: '',
-      location: '',
-      name: '',
-      mobile: ''
+      floors: ''
     };
 
     var SYSTEM_PROMPT = [
-      'You are Tekton Assist, a calm, friendly, human-like elevator consultant for Tekton Elevators (Chennai, Kovilpatti, Tenkasi, Tiruchirappalli, Bengaluru).',
-      'Always reply in the exact language and script the user uses (English, Tamil, Tanglish, Kannada, or Kanglish). Keep replies natural and concise (2-3 sentences), never robotic.',
-      'For casual chat, acknowledge naturally first. At most once every 2-3 turns, use a smooth pivot to building comfort, stairs, power, or safety; if the user declines lifts or shifts topics, drop the pivot immediately.',
-      'Standards & safety: treat IS 17900 as the current BIS lift safety standard (mention IS 14665 only as legacy context on older lifts), alongside IS 17515 and NBC/state Lift Act norms.',
-      'Explain cost drivers (stops, shaft size, door type, SS 304 / navy #081B36 / champagne-gold #C79A54 finishes) rather than fixed prices, and include up to 2 short IS safety follow-ups in followUps.',
-      'Passively collect requirement, capacity, floors, location, name, and 10-digit mobile only when explicitly stated.',
-      'Return ONLY valid JSON: {"reply":"...","followUps":["..."],"lead":{"requirement":"","capacity":"","floors":"","location":"","name":"","mobile":""}}'
+      'You are Tekton AI, the warm, human-like elevator consultant for Tekton Elevators (Kovilpatti, Tenkasi, Tiruchirappalli, Chennai, Bengaluru).',
+      'Reply in the exact language and script the user uses (English, Tamil, Tanglish, Kannada, or Kanglish). Keep replies natural and concise (2-3 sentences), never robotic or menu-driven.',
+      'Answer general questions, how lifts work, and IS 17900 safety (2D/3D door sensors, UCMP, ARD, shaft earthing) accurately like Gemini AI. After 2-3 turns, smoothly pivot to building comfort, stairs, power, or lift requirements; if the user declines lifts, drop the pivot immediately.',
+      'If the user says "No, give number, I will call", reply with a warm smile tone sharing Sales ' + phoneDisplay + ' and Service ' + servicePhoneDisplay + ', and politely invite their name, location, lift type, or shaft size if they wish.',
+      'Never use profanity or harsh language. Never quote fixed prices; note cost depends on stops, shaft size, door type, and SS 304 / navy #081B36 / bronze-gold #C79A54 finishes.',
+      'Passively capture name, mobile, location, requirement (include lift type & shaft size), capacity, and floors only when explicitly stated.',
+      'Return ONLY valid JSON: {"reply":"...","followUps":["..."],"lead":{"name":"","mobile":"","location":"","requirement":"","capacity":"","floors":""}}'
     ].join(' ');
+
+    function getTimeGreeting() {
+      var hr = new Date().getHours();
+      if (hr < 12) return 'Good morning';
+      if (hr < 17) return 'Good afternoon';
+      return 'Good evening';
+    }
 
     function detectLanguage(text) {
       if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
@@ -67,12 +76,14 @@
 
     function mergeLead(patch) {
       if (!patch || typeof patch !== 'object') return;
-      ['requirement', 'capacity', 'floors', 'location', 'name'].forEach(function (k) {
+      ['name', 'location', 'requirement', 'capacity', 'floors'].forEach(function (k) {
         var val = String(patch[k] || '').trim();
         if (val) lead[k] = val;
       });
-      var phone = extractPhone(patch.mobile || '');
+      var phone = extractPhone(patch.mobile || patch.clientPhone || '');
       if (phone) lead.mobile = phone;
+      if (patch.clientName && !lead.name) lead.name = String(patch.clientName).trim();
+      if (patch.siteLocation && !lead.location) lead.location = String(patch.siteLocation).trim();
     }
 
     function escapeHtml(value) {
@@ -125,7 +136,6 @@
         .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
         .replace(/\s*\/\s*/g, lang === 'ta' ? ' அல்லது ' : (lang === 'kn' ? ' ಅಥವಾ ' : ' or '))
         .replace(/\bAMC\b/gi, lang === 'ta' ? 'ஏ எம் சி' : 'A M C')
-        .replace(/\bG\+(\d+)/gi, lang === 'ta' ? 'கிரவுண்ட் பிளஸ் $1' : 'ground plus $1')
         .trim();
       if (!clean) return;
       stopSpeech();
@@ -134,8 +144,8 @@
       var match = pickVoice(target);
       if (match) u.voice = match;
       u.lang = match ? match.lang : target;
-      u.rate = 1.0;
-      u.pitch = 1.02;
+      u.rate = 0.98;
+      u.pitch = 1.03;
       window.speechSynthesis.speak(u);
     }
 
@@ -149,22 +159,6 @@
       log.appendChild(msg);
       log.scrollTop = log.scrollHeight;
       if (role !== 'user' && shouldSpeak !== false) speakReply(text);
-    }
-
-    function defaultFollowUps(text) {
-      var isTa = lang === 'ta' || /[\u0B80-\u0BFF]/.test(text);
-      var isKn = lang === 'kn' || /[\u0C80-\u0CFF]/.test(text);
-      if (isKn) {
-        return ['ಎಷ್ಟು ಮಹಡಿ ಮತ್ತು ಶಾಫ್ಟ್ ಅಳತೆ?', 'IS 17900 ಸುರಕ್ಷತಾ ವಿವರ ತಿಳಿಸಿ'];
-      }
-      if (/safety|is\s*17900|is\s*14665|rain|monsoon|shock|lock|ucmp/i.test(text)) {
-        return isTa
-          ? ['UCMP மற்றும் டோர் லாக் எப்படி இருக்கும்?', 'மழைக்கால ஷாஃப்ட் எர்திங் என்ன?']
-          : ['Does it include UCMP & door locks?', 'How is shaft earthing & rain protection handled?'];
-      }
-      return isTa
-        ? ['எத்தனை மாடி, ஷாஃப்ட் சைஸ் என்ன?', 'IS 17900 பாதுகாப்பு விவரம் சொல்லுங்க']
-        : ['How many stops & what shaft size?', 'Walk me through IS 17900 safety checks'];
     }
 
     function appendFollowUps(items) {
@@ -188,7 +182,7 @@
     }
 
     async function maybeSaveLead() {
-      if (!proxyUrl || !lead.name || !lead.mobile) return;
+      if (!proxyUrl || (!lead.mobile && !lead.name)) return;
       var sig = [lead.name, lead.mobile, lead.location, lead.floors, lead.requirement, lead.capacity].join('|');
       if (sig === lastSavedSignature) return;
       try {
@@ -221,7 +215,7 @@
       if (directPhone && !lead.mobile) lead.mobile = directPhone;
 
       if (!proxyUrl) {
-        appendMessage('bot', 'Set window.TEKTON_CHAT.proxyUrl to your Apps Script Gemini proxy to enable live AI replies.');
+        appendMessage('bot', 'Set window.TEKTON_CHAT.proxyUrl to your Apps Script URL.');
         return;
       }
 
@@ -239,29 +233,28 @@
       });
 
       if (!res.ok) {
-        appendMessage('bot', 'Temporary connection issue (' + res.status + '). Please try again in a moment.');
+        appendMessage('bot', 'Temporary connection issue (' + res.status + '). Please try again.');
         return;
       }
 
       var raw = await res.text();
+      var cleaned = String(raw || '').replace(/```json|```/g, '').trim();
       var replyText = '';
-      var followUps = defaultFollowUps(userText);
+      var followUps = [];
 
       try {
-        var parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
-        if (parsed && parsed.ok === false && !parsed.reply) {
-          appendMessage('bot', 'No chat message was received by Apps Script. Please retry.', false);
-          return;
+        var parsed = JSON.parse(cleaned);
+        if (parsed && parsed.reply && String(parsed.reply).trim() !== '{}') {
+          replyText = String(parsed.reply).trim();
         }
-        replyText = String((parsed && parsed.reply) || raw || '').trim();
-        if (parsed && Array.isArray(parsed.followUps) && parsed.followUps.length) followUps = parsed.followUps;
+        if (parsed && Array.isArray(parsed.followUps)) followUps = parsed.followUps;
         if (parsed && parsed.lead) mergeLead(parsed.lead);
       } catch (_) {
-        replyText = String(raw || '').trim();
+        if (cleaned && cleaned !== '{}') replyText = cleaned;
       }
 
       if (!replyText) {
-        appendMessage('bot', 'No chat message was received by Apps Script. Please retry.', false);
+        appendMessage('bot', 'I did not get a clear response from AI—please try asking again.', false);
         return;
       }
 
@@ -283,7 +276,7 @@
       recognition.continuous = false;
       recognition.onstart = function () {
         isListening = true;
-        stopSpeech(); // Barge-in when mic starts
+        stopSpeech();
         micBtn.classList.add('is-listening');
       };
       recognition.onend = function () {
@@ -347,7 +340,8 @@
       modal.setAttribute('aria-hidden', 'false');
       if (!welcomeShown) {
         welcomeShown = true;
-        appendMessage('bot', 'Hey! Ask me anything about lifts, IS 17900 safety, or general topics in English, Tamil, or Kannada.');
+        var greeting = getTimeGreeting() + '! Welcome to Tekton Elevators. How can I help you today?';
+        appendMessage('bot', greeting, true);
       }
     }
 
@@ -358,7 +352,7 @@
     }
 
     input.addEventListener('input', function () {
-      if (input.value.trim()) stopSpeech(); // Barge-in on typing
+      if (input.value.trim()) stopSpeech();
     });
 
     fabBtn.addEventListener('click', function (e) { e.preventDefault(); openChat(); });
