@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var INIT_KEY = '__TEKTON_ASSIST_AI_V6__';
+  var INIT_KEY = '__TEKTON_ASSIST_AI_V7__';
   if (window[INIT_KEY]) return;
   window[INIT_KEY] = true;
 
@@ -24,13 +24,15 @@
 
     if (!fabBtn || !modal || !closeBtn || !log || !form || !input) return;
 
-    var lang = 'en';
+    var lang = 'en'; // 'en' | 'ta' | 'kn'
     var processing = false;
     var welcomeShown = false;
     var voiceOutEnabled = voiceEnabled;
     var history = [];
     var cachedVoices = [];
     var lastSavedSignature = '';
+    var recognition = null;
+    var isListening = false;
 
     var lead = {
       requirement: '',
@@ -42,13 +44,20 @@
     };
 
     var SYSTEM_PROMPT = [
-      'You are Tekton Assist, a calm, experienced elevator consultant for Tekton Elevators (Chennai, Kovilpatti, Tenkasi, Tiruchirappalli, Bengaluru).',
-      'Answer any general or technical question naturally without menus. Keep replies to 2-4 sentences and match English, Tamil, or Tanglish.',
-      'Standards & safety: treat IS 17900 as the current BIS lift safety standard (mention IS 14665 only as legacy context on older lifts), alongside IS 17515 (energy) and NBC/state Lift Act norms.',
-      'Explain cost drivers (stops, shaft size, door type, SS 304 / navy #081B36 / champagne-gold #C79A54 finishes) rather than fixed prices, and include 1-2 short IS safety follow-ups in followUps (UCMP, door interlocks, shaft waterproofing/earthing, stretcher/fire-recall, or AMC logs).',
-      'Passively collect requirement, capacity, floors, location, name, and 10-digit mobile inside the conversation.',
+      'You are Tekton Assist, a calm, friendly, human-like elevator consultant for Tekton Elevators (Chennai, Kovilpatti, Tenkasi, Tiruchirappalli, Bengaluru).',
+      'Always reply in the exact language and script the user uses (English, Tamil, Tanglish, Kannada, or Kanglish). Keep replies natural and concise (2-3 sentences), never robotic.',
+      'For casual chat, acknowledge naturally first. At most once every 2-3 turns, use a smooth pivot to building comfort, stairs, power, or safety; if the user declines lifts or shifts topics, drop the pivot immediately.',
+      'Standards & safety: treat IS 17900 as the current BIS lift safety standard (mention IS 14665 only as legacy context on older lifts), alongside IS 17515 and NBC/state Lift Act norms.',
+      'Explain cost drivers (stops, shaft size, door type, SS 304 / navy #081B36 / champagne-gold #C79A54 finishes) rather than fixed prices, and include up to 2 short IS safety follow-ups in followUps.',
+      'Passively collect requirement, capacity, floors, location, name, and 10-digit mobile only when explicitly stated.',
       'Return ONLY valid JSON: {"reply":"...","followUps":["..."],"lead":{"requirement":"","capacity":"","floors":"","location":"","name":"","mobile":""}}'
     ].join(' ');
+
+    function detectLanguage(text) {
+      if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
+      if (/[\u0C80-\u0CFF]/.test(text)) return 'kn';
+      return lang;
+    }
 
     function extractPhone(text) {
       var digits = String(text || '').replace(/\D/g, '');
@@ -79,7 +88,34 @@
     }
 
     function stopSpeech() {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+    }
+
+    function bargeIn(stopMic) {
+      stopSpeech();
+      if (stopMic && recognition && isListening) {
+        try { recognition.abort(); } catch (_) {}
+        isListening = false;
+        if (micBtn) micBtn.classList.remove('is-listening');
+      }
+    }
+
+    function pickVoice(targetLang) {
+      var prefix = targetLang.slice(0, 2).toLowerCase();
+      return (
+        cachedVoices.find(function (v) {
+          return String(v.lang || '').toLowerCase() === targetLang.toLowerCase() && /google|natural|neural|india/i.test(v.name || '');
+        }) ||
+        cachedVoices.find(function (v) {
+          return String(v.lang || '').toLowerCase() === targetLang.toLowerCase();
+        }) ||
+        cachedVoices.find(function (v) {
+          return String(v.lang || '').toLowerCase().indexOf(prefix) === 0;
+        }) ||
+        null
+      );
     }
 
     function speakReply(text) {
@@ -87,20 +123,19 @@
       refreshVoices();
       var clean = String(text)
         .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-        .replace(/\s*\/\s*/g, lang === 'ta' ? ' அல்லது ' : ' or ')
+        .replace(/\s*\/\s*/g, lang === 'ta' ? ' அல்லது ' : (lang === 'kn' ? ' ಅಥವಾ ' : ' or '))
         .replace(/\bAMC\b/gi, lang === 'ta' ? 'ஏ எம் சி' : 'A M C')
         .replace(/\bG\+(\d+)/gi, lang === 'ta' ? 'கிரவுண்ட் பிளஸ் $1' : 'ground plus $1')
         .trim();
       if (!clean) return;
       stopSpeech();
       var u = new SpeechSynthesisUtterance(clean);
-      var target = lang === 'ta' ? 'ta-IN' : 'en-IN';
-      var match = cachedVoices.find(function (v) {
-        return String(v.lang || '').toLowerCase().indexOf(target.slice(0, 2)) === 0;
-      });
+      var target = lang === 'ta' ? 'ta-IN' : (lang === 'kn' ? 'kn-IN' : 'en-IN');
+      var match = pickVoice(target);
       if (match) u.voice = match;
       u.lang = match ? match.lang : target;
-      u.rate = 0.96;
+      u.rate = 1.0;
+      u.pitch = 1.02;
       window.speechSynthesis.speak(u);
     }
 
@@ -118,6 +153,10 @@
 
     function defaultFollowUps(text) {
       var isTa = lang === 'ta' || /[\u0B80-\u0BFF]/.test(text);
+      var isKn = lang === 'kn' || /[\u0C80-\u0CFF]/.test(text);
+      if (isKn) {
+        return ['ಎಷ್ಟು ಮಹಡಿ ಮತ್ತು ಶಾಫ್ಟ್ ಅಳತೆ?', 'IS 17900 ಸುರಕ್ಷತಾ ವಿವರ ತಿಳಿಸಿ'];
+      }
       if (/safety|is\s*17900|is\s*14665|rain|monsoon|shock|lock|ucmp/i.test(text)) {
         return isTa
           ? ['UCMP மற்றும் டோர் லாக் எப்படி இருக்கும்?', 'மழைக்கால ஷாஃப்ட் எர்திங் என்ன?']
@@ -138,6 +177,7 @@
         btn.className = 'tekton-menu-btn';
         btn.textContent = q;
         btn.addEventListener('click', function () {
+          bargeIn(true);
           box.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
           handleUserInput(q);
         });
@@ -174,9 +214,8 @@
     }
 
     async function askAI(userText) {
-      if (/[\u0B80-\u0BFF]/.test(userText)) lang = 'ta';
-      history.push({ role: 'user', content: userText });
-      history = history.slice(-12);
+      lang = detectLanguage(userText);
+      var outgoingMessages = history.slice(-11).concat([{ role: 'user', content: userText }]);
 
       var directPhone = extractPhone(userText);
       if (directPhone && !lead.mobile) lead.mobile = directPhone;
@@ -191,10 +230,11 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'chat',
+          message: userText,
           systemPrompt: SYSTEM_PROMPT,
           language: lang,
           lead: lead,
-          messages: history
+          messages: outgoingMessages
         })
       });
 
@@ -204,17 +244,28 @@
       }
 
       var raw = await res.text();
-      var replyText = raw;
+      var replyText = '';
       var followUps = defaultFollowUps(userText);
 
       try {
         var parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
-        if (parsed.reply) replyText = String(parsed.reply);
-        if (Array.isArray(parsed.followUps) && parsed.followUps.length) followUps = parsed.followUps;
-        if (parsed.lead) mergeLead(parsed.lead);
-      } catch (_) {}
+        if (parsed && parsed.ok === false && !parsed.reply) {
+          appendMessage('bot', 'No chat message was received by Apps Script. Please retry.', false);
+          return;
+        }
+        replyText = String((parsed && parsed.reply) || raw || '').trim();
+        if (parsed && Array.isArray(parsed.followUps) && parsed.followUps.length) followUps = parsed.followUps;
+        if (parsed && parsed.lead) mergeLead(parsed.lead);
+      } catch (_) {
+        replyText = String(raw || '').trim();
+      }
 
-      history.push({ role: 'assistant', content: replyText });
+      if (!replyText) {
+        appendMessage('bot', 'No chat message was received by Apps Script. Please retry.', false);
+        return;
+      }
+
+      history = outgoingMessages.concat([{ role: 'assistant', content: replyText }]).slice(-12);
       appendMessage('bot', replyText);
       appendFollowUps(followUps);
       await maybeSaveLead();
@@ -227,21 +278,35 @@
 
     var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (micBtn && SpeechRecognition) {
-      var rec = new SpeechRecognition();
-      rec.interimResults = false;
-      rec.continuous = false;
-      rec.onstart = function () { micBtn.classList.add('is-listening'); };
-      rec.onend = function () { micBtn.classList.remove('is-listening'); };
-      rec.onerror = function () { micBtn.classList.remove('is-listening'); };
-      rec.onresult = function (ev) {
+      recognition = new SpeechRecognition();
+      recognition.interimResults = false;
+      recognition.continuous = false;
+      recognition.onstart = function () {
+        isListening = true;
+        stopSpeech(); // Barge-in when mic starts
+        micBtn.classList.add('is-listening');
+      };
+      recognition.onend = function () {
+        isListening = false;
+        micBtn.classList.remove('is-listening');
+      };
+      recognition.onerror = function () {
+        isListening = false;
+        micBtn.classList.remove('is-listening');
+      };
+      recognition.onresult = function (ev) {
         var txt = ev.results && ev.results[0] && ev.results[0][0] ? String(ev.results[0][0].transcript || '').trim() : '';
         if (txt) handleUserInput(txt);
       };
       micBtn.addEventListener('click', function () {
         if (processing) return;
-        stopSpeech();
-        rec.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
-        try { rec.start(); } catch (_) { rec.stop(); }
+        if (isListening) {
+          bargeIn(true);
+          return;
+        }
+        bargeIn(false);
+        recognition.lang = lang === 'ta' ? 'ta-IN' : (lang === 'kn' ? 'kn-IN' : 'en-IN');
+        try { recognition.start(); } catch (_) { bargeIn(true); }
       });
     } else if (micBtn) {
       micBtn.style.display = 'none';
@@ -261,7 +326,7 @@
     async function handleUserInput(text) {
       var clean = String(text || '').trim();
       if (!clean || clean.length > maxChars || processing) return;
-      stopSpeech();
+      bargeIn(true);
       appendMessage('user', clean, false);
       processing = true;
       input.disabled = true;
@@ -282,15 +347,19 @@
       modal.setAttribute('aria-hidden', 'false');
       if (!welcomeShown) {
         welcomeShown = true;
-        appendMessage('bot', 'Hi! Ask me anything about lifts, IS 17900 safety, or general topics in English or Tamil.');
+        appendMessage('bot', 'Hey! Ask me anything about lifts, IS 17900 safety, or general topics in English, Tamil, or Kannada.');
       }
     }
 
     function closeChat() {
-      stopSpeech();
+      bargeIn(true);
       modal.classList.remove('doors-open', 'is-active');
       modal.setAttribute('aria-hidden', 'true');
     }
+
+    input.addEventListener('input', function () {
+      if (input.value.trim()) stopSpeech(); // Barge-in on typing
+    });
 
     fabBtn.addEventListener('click', function (e) { e.preventDefault(); openChat(); });
     closeBtn.addEventListener('click', function (e) { e.preventDefault(); closeChat(); });
