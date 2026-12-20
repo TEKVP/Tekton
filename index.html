@@ -1549,25 +1549,20 @@
   src="./app.js"
   defer
 ></script>
-
-<script
-  src="./chat-config.js?v=20260909-14"
-  defer
-></script>
-
+    
 <script>
-  window.TEKTON_CHAT = {
-    proxyUrl: 'https://script.google.com/macros/s/AKfycbwSPYU68hGaTzFGjJPHQarUvE0kjx3oqGfOkNfCR4P7khE8njE7IGq9Lzwk5ZPmHE0/exec',
-    specsPageUrl: '#specifications',
-    voiceEnabled: true,
-    maxChars: 800,
-    phoneDisplay: '+91 89254 48131',
-    servicePhoneDisplay: '+91 95001 58530',
-    email: 'info@tektonelevators.com',
-    whatsapp: '918925448131'
-  };
-</script>
-<script src="./chat.js" defer></script>
+    window.TEKTON_CHAT = {
+      proxyUrl: 'https://script.google.com/macros/s/AKfycbwSPYU68hGaTzFGjJPHQarUvE0kjx3oqGfOkNfCR4P7khE8njE7IGq9Lzwk5ZPmHE0/exec',
+      specsPageUrl: '#specifications',
+      voiceEnabled: true,
+      maxChars: 800,
+      phoneDisplay: '+91 89254 48131',
+      servicePhoneDisplay: '+91 95001 58530',
+      email: 'info@tektonelevators.com',
+      whatsapp: '918925448131'
+    };
+  </script>
+  <script src="./chat.js?v=20261220-v7" defer></script>
     
 <script>
   // Default Dark Theme Controller
@@ -1720,7 +1715,8 @@
               </small>
 
             </div>
-
+<button class="ai-voice-toggle" id="aiVoiceToggle" type="button" aria-label="Toggle voice output">🔊</button>
+<button class="ai-mic-btn" id="aiMicBtn" type="button" aria-label="Voice input">🎤</button>
             <button
               class="ai-chat-close"
               id="aiChatClose"
