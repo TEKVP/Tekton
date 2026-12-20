@@ -32,7 +32,7 @@
     var voiceOutEnabled = voiceEnabled;
     var history = [];
     var cachedVoices = [];
-    var lastSavedSignature = '';
+    var savedPhones = {}; // Per-conversation lock to arrest duplicate Google Sheet entries
     var recognition = null;
     var isListening = false;
 
@@ -144,8 +144,8 @@
       var match = pickVoice(target);
       if (match) u.voice = match;
       u.lang = match ? match.lang : target;
-      u.rate = 0.98;
-      u.pitch = 1.03;
+      u.rate = 1.02;
+      u.pitch = 1.02;
       window.speechSynthesis.speak(u);
     }
 
@@ -182,9 +182,11 @@
     }
 
     async function maybeSaveLead() {
-      if (!proxyUrl || (!lead.mobile && !lead.name)) return;
-      var sig = [lead.name, lead.mobile, lead.location, lead.floors, lead.requirement, lead.capacity].join('|');
-      if (sig === lastSavedSignature) return;
+      if (!proxyUrl || !lead.name || !lead.mobile) return;
+      var normPhone = String(lead.mobile).replace(/\D/g, '').slice(-10);
+      if (normPhone.length !== 10 || savedPhones[normPhone]) return;
+      savedPhones[normPhone] = true;
+
       try {
         var res = await fetch(proxyUrl, {
           method: 'POST',
@@ -201,8 +203,9 @@
             capacity: lead.capacity
           })
         });
-        if (res.ok) lastSavedSignature = sig;
+        if (!res.ok) delete savedPhones[normPhone];
       } catch (e) {
+        delete savedPhones[normPhone];
         console.error('Lead save failed:', e);
       }
     }
