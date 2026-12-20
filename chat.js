@@ -2,13 +2,14 @@
   'use strict';
 
   /* ============================================================
-     TEKTON ASSIST — FINAL SIMPLE + COMPLETE V2
+     TEKTON ASSIST — FINAL SIMPLE + COMPLETE V2 + FREE VOICE
      Purpose:
        • Simple customer conversation
        • Show lift specification immediately
        • Collect project lead without the old quotation branches
        • Keep safety, maintenance, designer and contact help
        • Save completed leads to Google Sheets
+       • Free Web Speech API voice input & voice replies
        • No Gemini / browser API key required
      ============================================================ */
 
@@ -31,13 +32,17 @@
       config.knowledgeFile || './data/tekton-knowledge.json'
     );
     var maxChars = Number(config.maxChars || 800);
+    var voiceEnabled = config.voiceEnabled !== false;
+    var voiceLang = String(config.voiceLang || 'en-IN');
 
     var fabBtn = document.getElementById('aiFabBtn');
     var modal = document.getElementById('aiLiftModal');
     var closeBtn = document.getElementById('aiChatClose');
+    var voiceToggle = document.getElementById('aiVoiceToggle');
     var log = document.getElementById('aiChatLog');
     var form = document.getElementById('aiChatForm');
     var input = document.getElementById('aiChatInput');
+    var micBtn = document.getElementById('aiMicBtn');
     var sendBtn = document.getElementById('aiChatSend');
 
     if (!fabBtn || !modal || !closeBtn || !log || !form || !input) {
@@ -49,6 +54,7 @@
     var processing = false;
     var welcomeShown = false;
     var leadSaving = false;
+    var voiceOutEnabled = voiceEnabled;
 
     var knowledge = null;
     var locations = [];
@@ -68,6 +74,102 @@
       mobile: '',
       leadSaved: false
     };
+
+    /* ------------------------------------------------------------
+       FREE VOICE ASSISTANT (WEB SPEECH API)
+       ------------------------------------------------------------ */
+
+    var SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    var recognition = null;
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function speakReply(text) {
+      if (!voiceOutEnabled || !('speechSynthesis' in window) || !text) {
+        return;
+      }
+
+      stopSpeech();
+      var utterance = new SpeechSynthesisUtterance(String(text));
+      utterance.lang = voiceLang;
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    if (voiceToggle) {
+      if (!('speechSynthesis' in window)) {
+        voiceToggle.style.display = 'none';
+      } else {
+        voiceToggle.classList.toggle('is-muted', !voiceOutEnabled);
+        voiceToggle.textContent = voiceOutEnabled ? '🔊' : '🔇';
+
+        voiceToggle.addEventListener('click', function () {
+          voiceOutEnabled = !voiceOutEnabled;
+          voiceToggle.classList.toggle('is-muted', !voiceOutEnabled);
+          voiceToggle.textContent = voiceOutEnabled ? '🔊' : '🔇';
+          if (!voiceOutEnabled) {
+            stopSpeech();
+          }
+        }, false);
+      }
+    }
+
+    if (micBtn) {
+      if (!SpeechRecognition) {
+        micBtn.style.display = 'none';
+      } else {
+        recognition = new SpeechRecognition();
+        recognition.lang = voiceLang;
+        recognition.interimResults = false;
+        recognition.continuous = false;
+
+        recognition.onstart = function () {
+          micBtn.classList.add('is-listening');
+        };
+
+        recognition.onend = function () {
+          micBtn.classList.remove('is-listening');
+        };
+
+        recognition.onerror = function () {
+          micBtn.classList.remove('is-listening');
+        };
+
+        recognition.onresult = function (event) {
+          var transcript =
+            event.results &&
+            event.results[0] &&
+            event.results[0][0]
+              ? String(event.results[0][0].transcript || '').trim()
+              : '';
+
+          if (!transcript) {
+            return;
+          }
+
+          input.value = transcript;
+          input.value = '';
+          processUserMessage(transcript);
+        };
+
+        micBtn.addEventListener('click', function () {
+          if (processing) {
+            return;
+          }
+
+          try {
+            recognition.start();
+          } catch (error) {
+            recognition.stop();
+          }
+        }, false);
+      }
+    }
 
     /* ------------------------------------------------------------
        HELPERS
@@ -96,7 +198,7 @@
         .replace(/'/g, '&#039;');
     }
 
-    function appendMessage(role, text) {
+    function appendMessage(role, text, shouldSpeak) {
       var message = document.createElement('div');
       message.className =
         'tkmsg ' +
@@ -109,6 +211,10 @@
       message.appendChild(body);
       log.appendChild(message);
       log.scrollTop = log.scrollHeight;
+
+      if (role !== 'user' && shouldSpeak !== false) {
+        speakReply(text);
+      }
     }
 
     function showLoading(text) {
@@ -137,16 +243,16 @@
       }
     }
 
-    function hideLoading() {
-      removeLoading();
-    }
-
     function setProcessing(value) {
       processing = !!value;
       input.disabled = processing;
 
       if (sendBtn) {
         sendBtn.disabled = processing;
+      }
+
+      if (micBtn) {
+        micBtn.disabled = processing;
       }
     }
 
@@ -173,7 +279,8 @@
         window.setTimeout(function () {
           appendMessage(
             'bot',
-            '🙏 Warm wishes from Tekton Elevators on this special day.'
+            'Warm wishes from Tekton Elevators.',
+            false
           );
 
           appendMessage(
@@ -187,6 +294,7 @@
     }
 
     function closeChat() {
+      stopSpeech();
       modal.classList.remove('doors-open');
 
       window.setTimeout(function () {
@@ -201,8 +309,7 @@
 
     function showMenu(options, includeBack) {
       var wrapper = document.createElement('div');
-      wrapper.className =
-        'tkmsg tkmsg--bot tekton-menu-message';
+      wrapper.className = 'tkmsg tkmsg--bot tekton-menu-message';
 
       var body = document.createElement('div');
       body.className = 'tkmsg__body';
@@ -211,8 +318,7 @@
         var button = document.createElement('button');
         button.type = 'button';
         button.className = 'tekton-menu-btn';
-        button.textContent =
-          option.number + '. ' + option.label;
+        button.textContent = option.number + '. ' + option.label;
 
         button.addEventListener('click', function (event) {
           event.preventDefault();
@@ -222,15 +328,11 @@
             return;
           }
 
-          wrapper
-            .querySelectorAll('button')
-            .forEach(function (btn) {
-              btn.disabled = true;
-            });
+          wrapper.querySelectorAll('button').forEach(function (btn) {
+            btn.disabled = true;
+          });
 
-          processUserMessage(
-            option.number + '. ' + option.label
-          );
+          processUserMessage(option.number + '. ' + option.label);
         }, false);
 
         body.appendChild(button);
@@ -239,8 +341,7 @@
       if (includeBack) {
         var backButton = document.createElement('button');
         backButton.type = 'button';
-        backButton.className =
-          'tekton-menu-btn tekton-menu-btn--back';
+        backButton.className = 'tekton-menu-btn tekton-menu-btn--back';
         backButton.textContent = '0. Main Menu';
 
         backButton.addEventListener('click', function (event) {
@@ -265,10 +366,7 @@
     function showMainMenu() {
       state = 'main';
 
-      appendMessage(
-        'bot',
-        'What would you like help with?'
-      );
+      appendMessage('bot', 'What would you like help with?', false);
 
       showMenu([
         { number: '1', label: 'Lift Specifications' },
@@ -339,10 +437,7 @@
         return 'Modernisation';
       }
 
-      if (
-        value === '6' ||
-        value.indexOf('not sure') !== -1
-      ) {
+      if (value === '6' || value.indexOf('not sure') !== -1) {
         return 'Not sure';
       }
 
@@ -357,16 +452,12 @@
       var answers = {
         'Home / Villa Lift':
           'Residential and luxury home lift solutions for villas and private residences. Final capacity, cabin, shaft, door and travel dimensions are selected according to the project and site conditions.',
-
         'Passenger Lift':
           'Passenger lift solutions for residential and commercial buildings. Final capacity, speed, cabin, door arrangement, travel and shaft dimensions depend on traffic and site requirements.',
-
         'Hospital / Stretcher Lift':
           'Hospital and stretcher lift solutions are planned around healthcare movement, cabin size, door arrangement, capacity and site conditions. Final engineering is project-specific.',
-
         'Goods / Freight Lift':
           'Goods and freight lift solutions are intended for material movement. Rated load, car area, loading conditions and duty requirements must be selected for the intended application.',
-
         'Modernisation':
           'Modernisation upgrades an existing lift after assessment of the current machine, controls, doors, safety devices and site conditions.'
       };
@@ -375,25 +466,15 @@
     }
 
     function getSpecification(type) {
-      var item = null;
-
-      if (
-        knowledge &&
-        knowledge.lift_types &&
-        knowledge.lift_types[type]
-      ) {
-        item = knowledge.lift_types[type];
-      }
+      var item =
+        knowledge && knowledge.lift_types && knowledge.lift_types[type]
+          ? knowledge.lift_types[type]
+          : null;
 
       var result =
-        item && item.description
-          ? item.description
-          : builtInSpecification(type);
+        item && item.description ? item.description : builtInSpecification(type);
 
-      if (
-        item &&
-        item.standard_note
-      ) {
+      if (item && item.standard_note) {
         result += '\n\n' + item.standard_note;
       }
 
@@ -406,37 +487,24 @@
           'bot',
           'No problem. I can help you choose based on building type, usage, capacity, floors and available shaft.'
         );
-
         askProjectStart();
         return;
       }
 
       lead.requirement = type;
-
+      appendMessage('bot', type, false);
+      appendMessage('bot', getSpecification(type));
       appendMessage(
         'bot',
-        type
+        'Would you like to share your project details with Tekton?',
+        false
       );
-
-      appendMessage(
-        'bot',
-        getSpecification(type)
-      );
-
-      appendMessage(
-        'bot',
-        'Would you like to share your project details with Tekton?'
-      );
-
       askProjectStart();
     }
 
     function askProjectStart() {
       state = 'leadStart';
-
-      showMenu([
-        { number: '1', label: 'Start Project Enquiry' }
-      ], true);
+      showMenu([{ number: '1', label: 'Start Project Enquiry' }], true);
     }
 
     /* ------------------------------------------------------------
@@ -445,12 +513,7 @@
 
     async function showSafetyMenu() {
       state = 'safety';
-
-      appendMessage(
-        'bot',
-        'Safety information is available for the selected topic.'
-      );
-
+      appendMessage('bot', 'Safety information is available for the selected topic.');
       showMenu([
         { number: '1', label: 'IS 14665' },
         { number: '2', label: 'Lift Door Safety' },
@@ -467,28 +530,20 @@
       }
 
       if (value === '1' || value.indexOf('14665') !== -1) {
-        var answer = await faqAnswer(
-          'IS 14665 safety rules electric traction lifts'
-        );
-
+        var answer = await faqAnswer('IS 14665 safety rules electric traction lifts');
         appendMessage(
           'bot',
           answer ||
             'The uploaded IS 14665 Part 3 reference covers safety rules for electric traction passenger and goods lifts, including terminal/final limit provisions, door safety and testing.'
         );
-
         return;
       }
 
-      if (
-        value === '2' ||
-        value.indexOf('door') !== -1
-      ) {
+      if (value === '2' || value.indexOf('door') !== -1) {
         appendMessage(
           'bot',
           'Lift doors and their locking/interlocking arrangements are safety-critical. An automatically operated lift must not start unless the required doors are closed.'
         );
-
         return;
       }
 
@@ -500,29 +555,19 @@
         appendMessage(
           'bot',
           'For a lift emergency, contact Tekton service at ' +
-          (config.servicePhoneDisplay || '+91 95001 58530') +
-          ' immediately. Do not force the lift doors open.'
+            (config.servicePhoneDisplay || '+91 95001 58530') +
+            ' immediately. Do not force the lift doors open.'
         );
-
         return;
       }
 
-      appendMessage(
-        'bot',
-        'Please choose one of the Safety & Standards options.'
-      );
-
+      appendMessage('bot', 'Please choose one of the Safety & Standards options.');
       showSafetyMenu();
     }
 
     function showMaintenanceMenu() {
       state = 'maintenance';
-
-      appendMessage(
-        'bot',
-        'Tekton can help with maintenance, AMC and existing lift support.'
-      );
-
+      appendMessage('bot', 'Tekton can help with maintenance, AMC and existing lift support.');
       showMenu([
         { number: '1', label: 'AMC' },
         { number: '2', label: 'Preventive Maintenance' },
@@ -533,89 +578,75 @@
     }
 
     function handleMaintenance(text) {
-  var value = normalise(text);
+      var value = normalise(text);
 
-  if (value === '0' || value.indexOf('0. ') === 0) {
-    showMainMenu();
-    return;
-  }
+      if (value === '0' || value.indexOf('0. ') === 0) {
+        showMainMenu();
+        return;
+      }
 
-  if (value === '1' || value.indexOf('1. amc') === 0) {
-    appendMessage(
-      'bot',
-      'Tekton provides preventive maintenance and Annual Maintenance Contract support. The exact AMC scope depends on the installed lift and service requirement.'
-    );
-    return;
-  }
+      if (value === '1' || value.indexOf('1. amc') === 0) {
+        appendMessage(
+          'bot',
+          'Tekton provides preventive maintenance and Annual Maintenance Contract support. The exact AMC scope depends on the installed lift and service requirement.'
+        );
+        return;
+      }
 
-  if (value === '2' || value.indexOf('2. preventive maintenance') === 0) {
-    appendMessage(
-      'bot',
-      'Preventive maintenance is planned around the installed lift, operating conditions and service requirements.'
-    );
-    return;
-  }
+      if (value === '2' || value.indexOf('2. preventive maintenance') === 0) {
+        appendMessage(
+          'bot',
+          'Preventive maintenance is planned around the installed lift, operating conditions and service requirements.'
+        );
+        return;
+      }
 
-  if (value === '3' || value.indexOf('3. emergency service') === 0) {
-    appendMessage(
-      'bot',
-      'For emergency service, please contact Tekton at ' +
-      (config.servicePhoneDisplay || '+91 95001 58530') +
-      ' immediately. Do not force the lift doors open.'
-    );
-    return;
-  }
+      if (value === '3' || value.indexOf('3. emergency service') === 0) {
+        appendMessage(
+          'bot',
+          'For emergency service, please contact Tekton at ' +
+            (config.servicePhoneDisplay || '+91 95001 58530') +
+            ' immediately. Do not force the lift doors open.'
+        );
+        return;
+      }
 
-  if (value === '4' || value.indexOf('4. existing lift support') === 0) {
-    appendMessage(
-      'bot',
-      'Tekton can assess and support existing lift systems. The recommended service depends on the existing equipment and site condition.'
-    );
-    return;
-  }
+      if (value === '4' || value.indexOf('4. existing lift support') === 0) {
+        appendMessage(
+          'bot',
+          'Tekton can assess and support existing lift systems. The recommended service depends on the existing equipment and site condition.'
+        );
+        return;
+      }
 
-  if (
-    value === '5' ||
-    value.indexOf('5. modernisation') === 0 ||
-    value.indexOf('5. modernization') === 0
-  ) {
-    appendMessage(
-      'bot',
-      'Tekton provides lift modernisation and retrofit support after assessment of the existing lift and site conditions.'
-    );
-    return;
-  }
+      if (
+        value === '5' ||
+        value.indexOf('5. modernisation') === 0 ||
+        value.indexOf('5. modernization') === 0
+      ) {
+        appendMessage(
+          'bot',
+          'Tekton provides lift modernisation and retrofit support after assessment of the existing lift and site conditions.'
+        );
+        return;
+      }
 
-  appendMessage(
-    'bot',
-    'Please choose one of the Maintenance / AMC options.'
-  );
+      appendMessage('bot', 'Please choose one of the Maintenance / AMC options.');
+      showMaintenanceMenu();
+    }
 
-  showMaintenanceMenu();
-}
     function showContact() {
       state = 'contact';
-
-      appendMessage(
-        'bot',
+      var phoneText =
         'You can contact Tekton Elevators at ' +
         (config.phoneDisplay || '+91 89254 48131') +
         ' or ' +
         (config.servicePhoneDisplay || '+91 95001 58530') +
-        '.'
-      );
+        '.';
 
-      appendMessage(
-        'bot',
-        'Email: ' +
-        (config.email || 'info@tektonelevators.com')
-      );
-
-      appendMessage(
-        'bot',
-        'WhatsApp: +' +
-        (config.whatsapp || '918925448131')
-      );
+      appendMessage('bot', phoneText);
+      appendMessage('bot', 'Email: ' + (config.email || 'info@tektonelevators.com'), false);
+      appendMessage('bot', 'WhatsApp: +' + (config.whatsapp || '918925448131'), false);
 
       showMenu([
         { number: '1', label: 'Start Project Enquiry' },
@@ -629,7 +660,6 @@
 
     async function faqAnswer(text) {
       await loadKnowledge();
-
       var value = normalise(text);
 
       if (
@@ -646,10 +676,7 @@
         );
       }
 
-      if (
-        value.indexOf('phone') !== -1 ||
-        value.indexOf('contact') !== -1
-      ) {
+      if (value.indexOf('phone') !== -1 || value.indexOf('contact') !== -1) {
         return (
           'You can contact Tekton at ' +
           (config.phoneDisplay || '+91 89254 48131') +
@@ -660,28 +687,17 @@
       }
 
       if (value.indexOf('email') !== -1) {
-        return (
-          'You can email Tekton Elevators at ' +
-          (config.email || 'info@tektonelevators.com') +
-          '.'
-        );
+        return 'You can email Tekton Elevators at ' + (config.email || 'info@tektonelevators.com') + '.';
       }
 
       if (knowledge && Array.isArray(knowledge.faq)) {
         for (var i = 0; i < knowledge.faq.length; i++) {
           var faq = knowledge.faq[i];
-
-          if (!Array.isArray(faq.keywords)) {
-            continue;
-          }
+          if (!Array.isArray(faq.keywords)) continue;
 
           for (var j = 0; j < faq.keywords.length; j++) {
             var keyword = normalise(faq.keywords[j]);
-
-            if (
-              keyword &&
-              value.indexOf(keyword) !== -1
-            ) {
+            if (keyword && value.indexOf(keyword) !== -1) {
               return faq.answer;
             }
           }
@@ -697,7 +713,6 @@
 
     function askCapacity() {
       state = 'capacity';
-
       appendMessage(
         'bot',
         'What capacity do you need? Example: 4, 6 or 8 passengers. For goods lifts, you can enter the required load in kg. Type "not sure" if you are unsure.'
@@ -706,7 +721,6 @@
 
     function askFloors() {
       state = 'floors';
-
       appendMessage(
         'bot',
         'How many floors or stops should the lift serve? Example: G+2, 3 floors or 4 stops.'
@@ -715,7 +729,6 @@
 
     function askShaft() {
       state = 'shaft';
-
       appendMessage(
         'bot',
         'What is the approximate shaft width × depth? Example: 5 ft × 5 ft. Type "not available" if you do not know.'
@@ -724,12 +737,7 @@
 
     function askInstallation() {
       state = 'installation';
-
-      appendMessage(
-        'bot',
-        'What type of project is this?'
-      );
-
+      appendMessage('bot', 'What type of project is this?');
       showMenu([
         { number: '1', label: 'New Installation' },
         { number: '2', label: 'Existing Lift Replacement' },
@@ -740,126 +748,61 @@
 
     function askLocation() {
       state = 'location';
-
-      appendMessage(
-        'bot',
-        'Which city or project location should our team serve?'
-      );
+      appendMessage('bot', 'Which city or project location should our team serve?');
     }
 
     function askName() {
       state = 'name';
-
-      appendMessage(
-        'bot',
-        'May I have your name?'
-      );
+      appendMessage('bot', 'May I have your name?');
     }
 
     function askMobile() {
       state = 'mobile';
-
-      appendMessage(
-        'bot',
-        'What mobile number can our team use to contact you?'
-      );
+      appendMessage('bot', 'What mobile number can our team use to contact you?');
     }
 
     function extractPhone(text) {
       var digits = String(text || '').replace(/\D/g, '');
-
-      if (
-        digits.indexOf('91') === 0 &&
-        digits.length === 12
-      ) {
+      if (digits.indexOf('91') === 0 && digits.length === 12) {
         digits = digits.slice(2);
       }
-
-      return /^[6-9]\d{9}$/.test(digits)
-        ? '+91' + digits
-        : '';
+      return /^[6-9]\d{9}$/.test(digits) ? '+91' + digits : '';
     }
 
     function extractFloors(text) {
       var value = normalise(text);
-
-      if (
-        /^(not sure|unknown|dont know|don't know)$/.test(value)
-      ) {
-        return 'Not sure';
-      }
-
-      if (/g\s*\+\s*\d{1,3}/i.test(value)) {
-        return String(text || '').trim();
-      }
-
-      var match = value.match(
-        /\b(\d{1,3})\s*(?:floors?|levels?|stops?|storeys?|stories?)\b/i
-      );
-
-      if (match) {
-        return String(text || '').trim();
-      }
-
-      if (/^\d{1,3}$/.test(value)) {
-        return value;
-      }
-
+      if (/^(not sure|unknown|dont know|don't know)$/.test(value)) return 'Not sure';
+      if (/g\s*\+\s*\d{1,3}/i.test(value)) return String(text || '').trim();
+      var match = value.match(/\b(\d{1,3})\s*(?:floors?|levels?|stops?|storeys?|stories?)\b/i);
+      if (match) return String(text || '').trim();
+      if (/^\d{1,3}$/.test(value)) return value;
       return '';
     }
 
     function extractShaft(text) {
       var value = String(text || '').trim();
-
-      if (
-        /^(not available|unknown|dont know|don't know|not sure)$/i.test(value)
-      ) {
+      if (/^(not available|unknown|dont know|don't know|not sure)$/i.test(value)) {
         return 'Not available';
       }
-
-      var match = value.match(
-        /(\d+(?:\.\d+)?)\s*(ft|feet|mm|m)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(ft|feet|mm|m)?/i
-      );
-
-      if (!match) {
-        return '';
-      }
-
+      var match = value.match(/(\d+(?:\.\d+)?)\s*(ft|feet|mm|m)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(ft|feet|mm|m)?/i);
+      if (!match) return '';
       var unit = match[4] || match[2] || '';
-
-      return (
-        match[1] +
-        ' × ' +
-        match[3] +
-        (unit ? ' ' + unit : '')
-      ).trim();
+      return (match[1] + ' × ' + match[3] + (unit ? ' ' + unit : '')).trim();
     }
 
     function extractName(text) {
       var value = String(text || '').trim();
-
       var explicit = value.match(
         /(?:my name is|my name's|i am|i'm|this is|name is)\s*[:\-]?\s*([A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){0,3})/i
       );
-
-      if (
-        explicit &&
-        explicit[1]
-      ) {
-        return explicit[1]
-          .trim()
-          .replace(/[.,!?]+$/, '');
+      if (explicit && explicit[1]) {
+        return explicit[1].trim().replace(/[.,!?]+$/, '');
       }
 
       var blocked = [
-        'hi', 'hello', 'hey',
-        'thanks', 'thank you',
-        'okay', 'ok',
-        'lift', 'elevator',
-        'quote', 'quotation',
-        'price', 'cost',
-        'chennai', 'bengaluru',
-        'bangalore'
+        'hi', 'hello', 'hey', 'thanks', 'thank you', 'okay', 'ok',
+        'lift', 'elevator', 'quote', 'quotation', 'price', 'cost',
+        'chennai', 'bengaluru', 'bangalore'
       ];
 
       if (
@@ -873,111 +816,52 @@
     }
 
     async function loadKnowledge() {
-      if (knowledgeLoaded) {
-        return knowledge;
-      }
-
+      if (knowledgeLoaded) return knowledge;
       try {
-        var response = await fetch(
-          knowledgeFile + '?v=20260914-final1',
-          {
-            method: 'GET',
-            cache: 'no-store'
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            'Knowledge database HTTP ' + response.status
-          );
-        }
-
+        var response = await fetch(knowledgeFile + '?v=20260914-final1', {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('Knowledge database HTTP ' + response.status);
         knowledge = await response.json();
       } catch (error) {
-        console.error(
-          'Tekton knowledge database error:',
-          error
-        );
-
-        knowledge = {
-          faq: [],
-          lift_types: {}
-        };
+        console.error('Tekton knowledge database error:', error);
+        knowledge = { faq: [], lift_types: {} };
       }
-
       knowledgeLoaded = true;
       return knowledge;
     }
 
     async function loadLocations() {
-      if (locationsLoaded) {
-        return locations;
-      }
-
+      if (locationsLoaded) return locations;
       try {
-        var response = await fetch(
-          locationFile + '?v=20260914-final1',
-          {
-            method: 'GET',
-            cache: 'no-store'
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            'Location database HTTP ' + response.status
-          );
-        }
-
+        var response = await fetch(locationFile + '?v=20260914-final1', {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('Location database HTTP ' + response.status);
         var data = await response.json();
-
-        locations =
-          data && Array.isArray(data.locations)
-            ? data.locations
-            : [];
+        locations = data && Array.isArray(data.locations) ? data.locations : [];
       } catch (error) {
-        console.error(
-          'Tekton location database error:',
-          error
-        );
-
+        console.error('Tekton location database error:', error);
         locations = [];
       }
-
       locationsLoaded = true;
       return locations;
     }
 
     async function findLocation(text) {
       await loadLocations();
-
       var source = normaliseLocation(text);
+      if (!source) return null;
 
-      if (!source) {
-        return null;
-      }
-
-      for (
-        var i = 0;
-        i < locations.length;
-        i++
-      ) {
+      for (var i = 0; i < locations.length; i++) {
         var item = locations[i];
-
         var names = [item.name];
+        if (Array.isArray(item.aliases)) names = names.concat(item.aliases);
 
-        if (Array.isArray(item.aliases)) {
-          names = names.concat(item.aliases);
-        }
-
-        for (
-          var j = 0;
-          j < names.length;
-          j++
-        ) {
-          var candidate =
-            normaliseLocation(names[j]);
-
+        for (var j = 0; j < names.length; j++) {
+          var candidate = normaliseLocation(names[j]);
           if (
             source === candidate ||
             source.indexOf(candidate) !== -1 ||
@@ -992,47 +876,18 @@
         }
       }
 
-      /* Customer can give a location not yet in the local database. */
-      return {
-        name: String(text || '').trim(),
-        district: '',
-        state: ''
-      };
+      return { name: String(text || '').trim(), district: '', state: '' };
     }
 
     function nextLeadStep() {
-      if (!lead.requirement) {
-        return showLiftTypes('leadLiftType');
-      }
-
-      if (!lead.capacity) {
-        return askCapacity();
-      }
-
-      if (!lead.floors) {
-        return askFloors();
-      }
-
-      if (!lead.shaftSize) {
-        return askShaft();
-      }
-
-      if (!lead.installationType) {
-        return askInstallation();
-      }
-
-      if (!lead.location) {
-        return askLocation();
-      }
-
-      if (!lead.name) {
-        return askName();
-      }
-
-      if (!lead.mobile) {
-        return askMobile();
-      }
-
+      if (!lead.requirement) return showLiftTypes('leadLiftType');
+      if (!lead.capacity) return askCapacity();
+      if (!lead.floors) return askFloors();
+      if (!lead.shaftSize) return askShaft();
+      if (!lead.installationType) return askInstallation();
+      if (!lead.location) return askLocation();
+      if (!lead.name) return askName();
+      if (!lead.mobile) return askMobile();
       return submitLead();
     }
 
@@ -1041,48 +896,30 @@
        ------------------------------------------------------------ */
 
     function fetchWithTimeout(url, options, timeout) {
-      if (
-        typeof AbortController === 'undefined'
-      ) {
+      if (typeof AbortController === 'undefined') {
         return fetch(url, options);
       }
 
       var controller = new AbortController();
-
       var timer = window.setTimeout(function () {
         controller.abort();
       }, timeout);
 
-      var requestOptions = Object.assign(
-        {},
-        options,
-        {
-          signal: controller.signal
-        }
-      );
+      var requestOptions = Object.assign({}, options, { signal: controller.signal });
 
-      return fetch(
-        url,
-        requestOptions
-      ).finally(function () {
-        clearTimeout(timer);
+      return fetch(url, requestOptions).finally(function () {
+        window.clearTimeout(timer);
       });
     }
 
     async function submitLead() {
-      if (
-        lead.leadSaved ||
-        leadSaving
-      ) {
-        return true;
-      }
+      if (lead.leadSaved || leadSaving) return true;
 
       if (!proxyUrl) {
         appendMessage(
           'bot',
           'Your details are complete, but the enquiry connection is not configured.'
         );
-
         return false;
       }
 
@@ -1095,37 +932,18 @@
           proxyUrl,
           {
             method: 'POST',
-            headers: {
-              'Content-Type':
-                'text/plain;charset=utf-8'
-            },
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               action: 'lead',
               sheetSource: 'Drawing_Leads',
-
-              clientName:
-                lead.name,
-
-              clientPhone:
-                lead.mobile,
-
-              siteLocation:
-                lead.location,
-
-              floors:
-                lead.floors,
-
-              shaftSize:
-                lead.shaftSize,
-
-              requirement:
-                lead.requirement,
-
-              capacity:
-                lead.capacity,
-
-              installationType:
-                lead.installationType
+              clientName: lead.name,
+              clientPhone: lead.mobile,
+              siteLocation: lead.location,
+              floors: lead.floors,
+              shaftSize: lead.shaftSize,
+              requirement: lead.requirement,
+              capacity: lead.capacity,
+              installationType: lead.installationType
             })
           },
           12000
@@ -1133,22 +951,15 @@
 
         var raw = await response.text();
         var data = {};
-
         try {
-          data =
-            JSON.parse(
-              raw || '{}'
-            );
+          data = JSON.parse(raw || '{}');
         } catch (error) {
           data = {};
         }
 
-        hideLoading();
+        removeLoading();
 
-        if (
-          response.ok &&
-          data.ok === true
-        ) {
+        if (response.ok && data.ok === true) {
           lead.leadSaved = true;
           state = 'saved';
 
@@ -1158,34 +969,25 @@
               lead.name +
               '. Your Tekton project enquiry has been recorded successfully.'
           );
-
           appendMessage(
             'bot',
-            'Our team will contact you regarding the lift specification and project requirements.'
+            'Our team will contact you regarding the lift specification and project requirements.',
+            false
           );
 
           return true;
         }
 
-        throw new Error(
-          data.error ||
-          'Lead submission was not confirmed.'
-        );
+        throw new Error(data.error || 'Lead submission was not confirmed.');
       } catch (error) {
-        hideLoading();
-
-        console.error(
-          'Tekton lead submission error:',
-          error
-        );
-
+        removeLoading();
+        console.error('Tekton lead submission error:', error);
         appendMessage(
           'bot',
           'I could not confirm the enquiry submission right now. Please try again or contact Tekton at ' +
             (config.phoneDisplay || '+91 89254 48131') +
             '.'
         );
-
         return false;
       } finally {
         leadSaving = false;
@@ -1199,43 +1001,27 @@
     async function routeMessage(text) {
       var value = normalise(text);
 
-      if (
-        value === '0' ||
-        value === 'main menu' ||
-        value === 'menu'
-      ) {
+      if (value === '0' || value === 'main menu' || value === 'menu') {
         showMainMenu();
         return;
       }
 
-      /* General greetings */
-      if (
-        /^(hi|hello|hey|good morning|good afternoon|good evening|good day)[!. ]*$/.test(value)
-      ) {
-        appendMessage(
-          'bot',
-          'Hello! How can I help you with your lift requirement?'
-        );
+      if (/^(hi|hello|hey|good morning|good afternoon|good evening|good day)[!. ]*$/.test(value)) {
+        appendMessage('bot', 'Hello! How can I help you with your lift requirement?');
         showMainMenu();
         return;
       }
-
-      /* ----------------------------------------------------------
-         MAIN
-         ---------------------------------------------------------- */
 
       if (state === 'main') {
-  var isMainMenuChoice =
-    /^[1-6](?:\.)?(?:\s|$)/.test(value);
+        var isMainMenuChoice = /^[1-6](?:\.)?(?:\s|$)/.test(value);
 
-  if (!isMainMenuChoice) {
-    var directType = parseLiftType(text);
-
-    if (directType) {
-      showSpecification(directType);
-      return;
-    }
-  }
+        if (!isMainMenuChoice) {
+          var directType = parseLiftType(text);
+          if (directType) {
+            showSpecification(directType);
+            return;
+          }
+        }
 
         if (
           value === '1' ||
@@ -1243,10 +1029,7 @@
           value.indexOf('lift specs') !== -1 ||
           value.indexOf('lift selection') !== -1
         ) {
-          appendMessage(
-            'bot',
-            'Choose a lift type and I will show the relevant specification.'
-          );
+          appendMessage('bot', 'Choose a lift type and I will show the relevant specification.');
           showLiftTypes('liftType');
           return;
         }
@@ -1260,10 +1043,7 @@
           value.indexOf('cost') !== -1
         ) {
           state = 'leadLiftType';
-          appendMessage(
-            'bot',
-            'Sure. I will collect only the essential project details.'
-          );
+          appendMessage('bot', 'Sure. I will collect only the essential project details.');
           nextLeadStep();
           return;
         }
@@ -1278,19 +1058,12 @@
           return;
         }
 
-        if (
-          value === '4' ||
-          value.indexOf('maintenance') !== -1 ||
-          value.indexOf('amc') !== -1
-        ) {
+        if (value === '4' || value.indexOf('maintenance') !== -1 || value.indexOf('amc') !== -1) {
           showMaintenanceMenu();
           return;
         }
 
-        if (
-          value === '5' ||
-          value.indexOf('designer') !== -1
-        ) {
+        if (value === '5' || value.indexOf('designer') !== -1) {
           appendMessage(
             'bot',
             'You can use the Tekton Lift Designer on this website to work with shaft and cabin planning.'
@@ -1309,14 +1082,9 @@
           return;
         }
 
-        var mainAnswer =
-          await faqAnswer(text);
-
+        var mainAnswer = await faqAnswer(text);
         if (mainAnswer) {
-          appendMessage(
-            'bot',
-            mainAnswer
-          );
+          appendMessage('bot', mainAnswer);
           return;
         }
 
@@ -1328,121 +1096,63 @@
         return;
       }
 
-      /* ----------------------------------------------------------
-         LIFT TYPE / SPECIFICATION
-         ---------------------------------------------------------- */
-
       if (state === 'liftType') {
         var liftType = parseLiftType(text);
-
         if (!liftType) {
-          appendMessage(
-            'bot',
-            'Please choose a lift type.'
-          );
+          appendMessage('bot', 'Please choose a lift type.');
           showLiftTypes('liftType');
           return;
         }
-
         showSpecification(liftType);
         return;
       }
 
-      /* ----------------------------------------------------------
-         START LEAD
-         ---------------------------------------------------------- */
-
       if (state === 'leadStart') {
-        if (
-          value === '1' ||
-          value.indexOf('start project enquiry') !== -1
-        ) {
+        if (value === '1' || value.indexOf('start project enquiry') !== -1) {
           nextLeadStep();
           return;
         }
-
         showMainMenu();
         return;
       }
 
-      /* ----------------------------------------------------------
-         LEAD LIFT TYPE
-         ---------------------------------------------------------- */
-
       if (state === 'leadLiftType') {
-        var selectedType =
-          parseLiftType(text);
-
+        var selectedType = parseLiftType(text);
         if (!selectedType) {
-          appendMessage(
-            'bot',
-            'Please choose a lift type.'
-          );
+          appendMessage('bot', 'Please choose a lift type.');
           showLiftTypes('leadLiftType');
           return;
         }
 
-        lead.requirement =
-          selectedType;
-
-        if (
-          selectedType !== 'Not sure'
-        ) {
-          appendMessage(
-            'bot',
-            'Selected: ' +
-              selectedType
-          );
-
-          appendMessage(
-            'bot',
-            getSpecification(selectedType)
-          );
+        lead.requirement = selectedType;
+        if (selectedType !== 'Not sure') {
+          appendMessage('bot', 'Selected: ' + selectedType, false);
+          appendMessage('bot', getSpecification(selectedType));
         }
-
         nextLeadStep();
         return;
       }
 
-      /* ----------------------------------------------------------
-         LEAD DETAILS
-         ---------------------------------------------------------- */
-
       if (state === 'capacity') {
-        if (!value) {
-          return;
-        }
-
-        lead.capacity =
-          String(text || '').trim();
-
+        if (!value) return;
+        lead.capacity = String(text || '').trim();
         askFloors();
         return;
       }
 
       if (state === 'floors') {
-        var floorValue =
-          extractFloors(text);
-
+        var floorValue = extractFloors(text);
         if (!floorValue) {
-          appendMessage(
-            'bot',
-            'Please enter the floors/stops, for example G+2 or 4 stops.'
-          );
+          appendMessage('bot', 'Please enter the floors/stops, for example G+2 or 4 stops.');
           return;
         }
-
-        lead.floors =
-          floorValue;
-
+        lead.floors = floorValue;
         askShaft();
         return;
       }
 
       if (state === 'shaft') {
-        var shaftValue =
-          extractShaft(text);
-
+        var shaftValue = extractShaft(text);
         if (!shaftValue) {
           appendMessage(
             'bot',
@@ -1450,178 +1160,83 @@
           );
           return;
         }
-
-        lead.shaftSize =
-          shaftValue;
-
+        lead.shaftSize = shaftValue;
         askInstallation();
         return;
       }
 
       if (state === 'installation') {
-        if (value === '1') {
-          lead.installationType =
-            'New installation';
+        if (value === '1') { lead.installationType = 'New installation'; askLocation(); return; }
+        if (value === '2') { lead.installationType = 'Existing lift replacement'; askLocation(); return; }
+        if (value === '3') { lead.installationType = 'Modernisation'; askLocation(); return; }
+        if (value === '4' || value.indexOf('not sure') !== -1) {
+          lead.installationType = 'Not sure';
           askLocation();
           return;
         }
-
-        if (value === '2') {
-          lead.installationType =
-            'Existing lift replacement';
-          askLocation();
-          return;
-        }
-
-        if (value === '3') {
-          lead.installationType =
-            'Modernisation';
-          askLocation();
-          return;
-        }
-
-        if (
-          value === '4' ||
-          value.indexOf('not sure') !== -1
-        ) {
-          lead.installationType =
-            'Not sure';
-          askLocation();
-          return;
-        }
-
-        appendMessage(
-          'bot',
-          'Please choose one of the project options.'
-        );
-
+        appendMessage('bot', 'Please choose one of the project options.');
         askInstallation();
         return;
       }
 
       if (state === 'location') {
-        var location =
-          await findLocation(text);
-
-        if (
-          location &&
-          location.name
-        ) {
-          lead.location =
-            location.name;
-
-          lead.district =
-            location.district;
-
-          lead.state =
-            location.state;
-
+        var location = await findLocation(text);
+        if (location && location.name) {
+          lead.location = location.name;
+          lead.district = location.district;
+          lead.state = location.state;
           askName();
           return;
         }
-
-        appendMessage(
-          'bot',
-          'Please enter the project city or location.'
-        );
-
+        appendMessage('bot', 'Please enter the project city or location.');
         return;
       }
 
       if (state === 'name') {
-        var customerName =
-          extractName(text);
-
+        var customerName = extractName(text);
         if (!customerName) {
-          appendMessage(
-            'bot',
-            'Please enter your name.'
-          );
+          appendMessage('bot', 'Please enter your name.');
           return;
         }
-
-        lead.name =
-          customerName;
-
+        lead.name = customerName;
         askMobile();
         return;
       }
 
       if (state === 'mobile') {
-        var customerPhone =
-          extractPhone(text);
-
+        var customerPhone = extractPhone(text);
         if (!customerPhone) {
-          appendMessage(
-            'bot',
-            'Please enter a valid 10-digit Indian mobile number.'
-          );
+          appendMessage('bot', 'Please enter a valid 10-digit Indian mobile number.');
           return;
         }
-
-        lead.mobile =
-          customerPhone;
-
+        lead.mobile = customerPhone;
         await submitLead();
         return;
       }
 
-      /* ----------------------------------------------------------
-         SAFETY
-         ---------------------------------------------------------- */
-
-      if (state === 'safety') {
-        await handleSafety(text);
-        return;
-      }
-
-      /* ----------------------------------------------------------
-         MAINTENANCE
-         ---------------------------------------------------------- */
-
-      if (state === 'maintenance') {
-        handleMaintenance(text);
-        return;
-      }
-
-      /* ----------------------------------------------------------
-         CONTACT
-         ---------------------------------------------------------- */
+      if (state === 'safety') { await handleSafety(text); return; }
+      if (state === 'maintenance') { handleMaintenance(text); return; }
 
       if (state === 'contact') {
-        if (
-          value === '1' ||
-          value.indexOf('start project enquiry') !== -1
-        ) {
+        if (value === '1' || value.indexOf('start project enquiry') !== -1) {
           state = 'leadLiftType';
           nextLeadStep();
           return;
         }
-
         showMainMenu();
         return;
       }
 
-      /* ----------------------------------------------------------
-         SAVED
-         ---------------------------------------------------------- */
-
       if (state === 'saved') {
-        var savedAnswer =
-          await faqAnswer(text);
-
+        var savedAnswer = await faqAnswer(text);
         if (savedAnswer) {
-          appendMessage(
-            'bot',
-            savedAnswer
-          );
+          appendMessage('bot', savedAnswer);
         } else {
           appendMessage(
             'bot',
             'Your Tekton enquiry has already been recorded. You can continue asking about lift specifications.'
           );
         }
-
         return;
       }
 
@@ -1629,50 +1244,27 @@
     }
 
     /* ------------------------------------------------------------
-       MESSAGE PROCESSING
+       MESSAGE PROCESSING & EVENTS
        ------------------------------------------------------------ */
 
     async function processUserMessage(text) {
-      if (processing) {
-        return;
-      }
-
-      var clean =
-        String(text || '').trim();
-
-      if (!clean) {
-        return;
-      }
+      if (processing) return;
+      var clean = String(text || '').trim();
+      if (!clean) return;
 
       if (clean.length > maxChars) {
-        appendMessage(
-          'bot',
-          'Please keep your message within ' +
-            maxChars +
-            ' characters.'
-        );
+        appendMessage('bot', 'Please keep your message within ' + maxChars + ' characters.');
         return;
       }
 
-      appendMessage(
-        'user',
-        clean
-      );
-
+      appendMessage('user', clean, false);
       setProcessing(true);
 
       try {
         await routeMessage(clean);
       } catch (error) {
-        console.error(
-          'Tekton Assist router error:',
-          error
-        );
-
-        appendMessage(
-          'bot',
-          'Sorry, something went wrong. Please try again.'
-        );
+        console.error('Tekton Assist router error:', error);
+        appendMessage('bot', 'Sorry, something went wrong. Please try again.');
       } finally {
         removeLoading();
         setProcessing(false);
@@ -1680,126 +1272,61 @@
       }
     }
 
-    /* ------------------------------------------------------------
-       EVENTS
-       ------------------------------------------------------------ */
+    fabBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!modal.classList.contains('is-active')) {
+        openChat();
+      }
+    }, false);
 
-    fabBtn.addEventListener(
-      'click',
-      function (event) {
-        event.preventDefault();
-        event.stopPropagation();
+    closeBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeChat();
+    }, false);
 
-        if (
-          !modal.classList.contains('is-active')
-        ) {
-          openChat();
-        }
-      },
-      false
-    );
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (processing) return;
+      var text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      processUserMessage(text);
+    }, false);
 
-    closeBtn.addEventListener(
-      'click',
-      function (event) {
-        event.preventDefault();
-        event.stopPropagation();
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && modal.classList.contains('is-active')) {
         closeChat();
-      },
-      false
-    );
+      }
+    }, false);
 
-    form.addEventListener(
-      'submit',
-      function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-
-        if (processing) {
-          return;
-        }
-
-        var text =
-          input.value.trim();
-
-        if (!text) {
-          return;
-        }
-
-        input.value = '';
-
-        processUserMessage(text);
-      },
-      false
-    );
-
-    document.addEventListener(
-      'keydown',
-      function (event) {
-        if (
-          event.key === 'Escape' &&
-          modal.classList.contains('is-active')
-        ) {
-          closeChat();
-        }
-      },
-      false
-    );
-
-    modal.classList.remove(
-      'is-active',
-      'doors-open'
-    );
-
-    modal.setAttribute(
-      'aria-hidden',
-      'true'
-    );
-
-    /* ------------------------------------------------------------
-       BACKGROUND LOAD
-       ------------------------------------------------------------ */
+    modal.classList.remove('is-active', 'doors-open');
+    modal.setAttribute('aria-hidden', 'true');
 
     loadKnowledge();
     loadLocations();
 
-    console.log(
-      'Tekton Assist Final V2 initialized.'
-    );
+    console.log('Tekton Assist Final V2 + Voice initialized.');
   }
 
   function start() {
     try {
-      var widget =
-        document.querySelector(
-          '.ai-elevator-widget'
-        );
-
-      if (
-        widget &&
-        widget.parentElement !== document.body
-      ) {
+      var widget = document.querySelector('.ai-elevator-widget');
+      if (widget && widget.parentElement !== document.body) {
         document.body.appendChild(widget);
       }
-
       initTektonChat();
     } catch (error) {
-      console.error(
-        'Tekton Assist startup error:',
-        error
-      );
+      console.error('Tekton Assist startup error:', error);
     }
   }
 
-  if (
-    document.readyState === 'loading'
-  ) {
-    document.addEventListener(
-      'DOMContentLoaded',
-      start,
-      false
-    );
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, false);
   } else {
     start();
   }
 })();
+```[cite: 4, 5]
