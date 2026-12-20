@@ -68,77 +68,77 @@
        BILINGUAL CONVERSATION COPY (WARM, HUMAN TONE)
        ------------------------------------------------------------ */
 
-    var COPY = {
+        var COPY = {
       en: {
         langCode: 'en-IN',
-        assistAsk: 'How may I assist you today? 😊',
+        assistAsk: 'Hi there! How can I help you today? 😊',
         menuSpecs: 'Tell me about your lift types',
         menuContact: 'How to contact you?',
         menuEnquiry: 'Start a project enquiry',
-        menuSafety: 'Safety & Standards',
-        menuMaintenance: 'Maintenance / AMC',
+        menuSafety: 'Safety and Standards',
+        menuMaintenance: 'Maintenance and AMC',
         menuMain: 'Main Menu',
-        chooseLiftAsk: 'We would love to help you pick the right lift! Which lift type would you like to see?',
-        specsRedirectMsg: 'Sure thing! Taking you to our Lift Specifications section now, and let me walk you through the details. ✨',
-        specsVoiceIntro: 'Here are the lift types we offer at Tekton Elevators. ',
-        afterSpecsAsk: 'Take your time checking the details! Would you like to know how to contact us, or start a quick enquiry?',
-        contactWarm: 'Yeah, sure! 😊 I will share our contact details right here — and if you tell me a little about you and your project, our team will contact you soon!',
+        chooseLiftAsk: 'Sure, I can help you pick the right lift! Which type would you like to check out?',
+        specsRedirectMsg: 'Sure thing! Taking you straight to our Lift Specifications now. Let me quickly walk you through them. ✨',
+        specsVoiceIntro: 'Here are the lifts we build at Tekton Elevators. ',
+        afterSpecsAsk: 'Take a quick look! Want to know how to reach us, or share your project details?',
+        contactWarm: 'Yeah, of course! 😊 Here are our contact details. And if you tell me a bit about you and your project, our team will get in touch really soon!',
         contactDetails:
           'Phone: ' + (config.phoneDisplay || '+91 89254 48131') + '\n' +
           'Service: ' + (config.servicePhoneDisplay || '+91 95001 58530') + '\n' +
           'Email: ' + (config.email || 'info@tektonelevators.com') + '\n' +
           'WhatsApp: +' + (config.whatsapp || '918925448131'),
-        askName: 'May I know your name, please? 😊',
-        askMobile: 'Thank you! What mobile number can our team reach you on?',
-        askLocation: 'Which city or project location is this for?',
-        askLiftForLead: 'Which type of lift are you looking for?',
-        askFloors: 'How many floors or stops should the lift serve? (e.g., G+2 or 4 stops)',
-        askCapacity: 'What capacity do you need? (e.g., 4, 6 or 8 passengers, or "not sure")',
-        saved: 'Thank you so much, {name}! 😊 Your details are saved and our Tekton team will contact you soon.',
-        invalidPhone: 'Could you please enter a valid 10-digit Indian mobile number?',
-        invalidName: 'May I have your name so we know who to reach out to?',
+        askName: 'By the way, what is your name? 😊',
+        askMobile: 'Nice to meet you! Which mobile number should our team call you on?',
+        askLocation: 'And which city or area is your project in?',
+        askLiftForLead: 'Which kind of lift are you looking for?',
+        askFloors: 'How many floors should the lift cover? For example, ground plus 2.',
+        askCapacity: 'How many people do you expect to use it? Like 4, 6, or 8 passengers. If you are not sure, just say not sure.',
+        saved: 'Awesome, thanks a lot {name}! 😊 I have saved your details, and our Tekton team will reach out to you soon.',
+        invalidPhone: 'Hmm, that does not look like a 10 digit mobile number. Could you type it again?',
+        invalidName: 'Could you please tell me your name?',
         liftSpecs: {
-          'Home / Villa Lift': 'Our Home and Villa Lifts are smooth, quiet, and designed beautifully for private residences. Capacity, cabin style, and shaft size are tailored to your home.',
-          'Passenger Lift': 'Our Passenger Lifts are built for apartments and commercial buildings, balancing comfort, speed, and reliable safety.',
-          'Hospital / Stretcher Lift': 'Our Hospital and Stretcher Lifts are planned for safe, gentle patient and stretcher movement with wide doors and spacious cabins.',
-          'Goods / Freight Lift': 'Our Goods and Freight Lifts are engineered for heavy material movement, with load capacity and cabin area customized for your site.',
-          'Modernisation': 'With Modernisation, we upgrade your existing lift with newer controls, doors, and safety features after a quick site inspection.'
+          'Home and Villa Lift': 'Our Home and Villa lifts are super quiet, smooth, and made to blend right into your home. We customize the cabin look and size to fit your space.',
+          'Passenger Lift': 'Our Passenger lifts are built for apartments and offices, giving you a smooth, fast, and really safe ride every day.',
+          'Hospital and Stretcher Lift': 'Our Hospital lifts have wide doors and spacious cabins so patients and stretchers can move comfortably and safely.',
+          'Goods and Freight Lift': 'Our Goods lifts are tough and heavy duty, built to carry materials easily based on the weight you need.',
+          'Modernisation': 'If you already have an old lift, we can upgrade it with modern controls, smoother doors, and the latest safety features.'
         }
       },
       ta: {
         langCode: 'ta-IN',
-        assistAsk: 'வணக்கம்! டெக்டன் எலிவேட்டர்ஸில் உங்களுக்கு நான் எப்படி உதவலாம்? 😊',
-        menuSpecs: 'உங்கள் லிஃப்ட் வகைகளை பற்றி சொல்லுங்கள்',
+        assistAsk: 'வணக்கம்! உங்களுக்கு நான் எப்படி உதவலாம்? 😊',
+        menuSpecs: 'உங்கள் லிஃப்ட் வகைகளை பற்றி சொல்லுங்க',
         menuContact: 'உங்களை எப்படி தொடர்பு கொள்வது?',
         menuEnquiry: 'புதிய ப்ராஜெக்ட் விவரம் பகிர',
-        menuSafety: 'பாதுகாப்பு & தரநிலைகள்',
-        menuMaintenance: 'பராமரிப்பு / AMC',
+        menuSafety: 'பாதுகாப்பு மற்றும் தரநிலைகள்',
+        menuMaintenance: 'பராமரிப்பு மற்றும் AMC',
         menuMain: 'முதன்மை மெனு',
-        chooseLiftAsk: 'சரி! எந்த வகை லிஃப்ட் பற்றி தெரிந்துகொள்ள விரும்புகிறீர்கள்?',
-        specsRedirectMsg: 'கண்டிப்பாக! இப்போது உங்களை லிஃப்ட் விவரங்கள் (Specifications) பகுதிக்கு அழைத்துச் செல்கிறேன். நான் குரல் மூலம் விவரிக்கிறேன். ✨',
-        specsVoiceIntro: 'டெக்டன் எலிவேட்டர்ஸின் லிஃப்ட் வகைகள் இதோ. ',
-        afterSpecsAsk: 'விவரங்களை பொறுமையாகப் பாருங்கள்! எங்களை எப்படி தொடர்பு கொள்வது என்று தெரிந்துகொள்ள வேண்டுமா?',
-        contactWarm: 'ஆமாம், கண்டிப்பாக! 😊 எங்கள் தொடர்பு விவரங்களை இதோ தருகிறேன். அதோடு உங்கள் பெயர் மற்றும் விவரங்களைச் சொன்னால், எங்கள் குழு விரைவில் உங்களைத் தொடர்பு கொள்ளும்!',
+        chooseLiftAsk: 'சரி, கண்டிப்பா உதவுறேன்! எந்த வகை லிஃப்ட் பத்தி தெரிஞ்சுக்கணும்?',
+        specsRedirectMsg: 'கண்டிப்பா! இப்போ லிஃப்ட் விவரங்கள் பகுதிக்கு போறோம். நான் சுலபமா விளக்குறேன். ✨',
+        specsVoiceIntro: 'டெக்டன் எலிவேட்டர்ஸில் நாங்கள் செய்யும் லிஃப்ட் வகைகள் இதோ. ',
+        afterSpecsAsk: 'பொறுமையா பாருங்க! எங்களை தொடர்பு கொள்ளணுமா, இல்லை உங்க ப்ராஜெக்ட் விவரங்களை பகிரலாமா?',
+        contactWarm: 'ஆமாம், கண்டிப்பா! 😊 எங்க தொடர்பு விவரங்களை இதோ கொடுத்துருக்கேன். கூடவே உங்க பெயரும் நம்பரும் சொன்னீங்கன்னா, எங்க டீம் சீக்கிரமே உங்களுக்கு கால் பண்ணுவாங்க!',
         contactDetails:
-          'தொலைபேசி: ' + (config.phoneDisplay || '+91 89254 48131') + '\n' +
-          'சேவை: ' + (config.servicePhoneDisplay || '+91 95001 58530') + '\n' +
-          'மின்னஞ்சல்: ' + (config.email || 'info@tektonelevators.com') + '\n' +
+          'போன்: ' + (config.phoneDisplay || '+91 89254 48131') + '\n' +
+          'சர்வீஸ்: ' + (config.servicePhoneDisplay || '+91 95001 58530') + '\n' +
+          'ஈமெயில்: ' + (config.email || 'info@tektonelevators.com') + '\n' +
           'வாட்ஸ்அப்: +' + (config.whatsapp || '918925448131'),
-        askName: 'உங்கள் பெயர் என்னவென்று தெரிந்துகொள்ளலாமா? 😊',
-        askMobile: 'நன்றி! உங்களைத் தொடர்புகொள்ள உங்கள் மொபைல் எண்ணை சொல்லுங்கள்.',
-        askLocation: 'இந்த ப்ராஜெக்ட் எந்த ஊர் அல்லது இடத்தில் உள்ளது?',
-        askLiftForLead: 'உங்களுக்கு எந்த வகை லிஃப்ட் தேவைப்படுகிறது?',
-        askFloors: 'லிஃப்ட் எத்தனை தளங்களுக்கு (floors/stops) செல்ல வேண்டும்? (எ.கா: G+2)',
-        askCapacity: 'எத்தனை பேர் செல்லும் லிஃப்ட் தேவை? (எ.கா: 4, 6 பேர் அல்லது "தெரியவில்லை")',
-        saved: 'மிக்க நன்றி, {name}! 😊 உங்கள் விவரங்கள் பதிவு செய்யப்பட்டுவிட்டன. எங்கள் குழு விரைவில் உங்களைத் தொடர்பு கொள்ளும்.',
-        invalidPhone: 'தயவுசெய்து சரியான 10 இலக்க இந்திய மொபைல் எண்ணை உள்ளிடவும்.',
-        invalidName: 'உங்கள் பெயரை உள்ளிடவும்.',
+        askName: 'உங்க பெயர் என்னன்னு தெரிஞ்சுக்கலாமா? 😊',
+        askMobile: 'ரொம்ப நன்றி! எங்க டீம் உங்களை கூப்பிட உங்க மொபைல் நம்பரை சொல்லுங்க.',
+        askLocation: 'உங்க ப்ராஜெக்ட் எந்த ஊரு அல்லது ஏரியால இருக்கு?',
+        askLiftForLead: 'உங்களுக்கு எந்த மாதிரி லிஃப்ட் தேவைப்படுது?',
+        askFloors: 'எத்தனை மாடிக்கு லிஃப்ட் வேணும்? உதாரணத்துக்கு கிரவுண்ட் பிளஸ் 2.',
+        askCapacity: 'எத்தனை பேர் போற மாதிரி வேணும்? நாலு, ஆறு, இல்லை எட்டு பேர். தெரியலைன்னா தெரியலைன்னு சொல்லுங்க.',
+        saved: 'ரொம்ப நன்றி {name}! 😊 உங்க விவரங்களை நோட் பண்ணிட்டேன். எங்க டெக்டன் டீம் சீக்கிரமே உங்களை தொடர்பு கொள்வாங்க.',
+        invalidPhone: 'தயவுசெஞ்சு சரியான பத்து இலக்க மொபைல் நம்பரை டைப் பண்ணுங்க.',
+        invalidName: 'உங்க பெயரை மட்டும் கொஞ்சம் சொல்லுங்க.',
         liftSpecs: {
-          'Home / Villa Lift': 'எங்கள் ஹோம் மற்றும் வில்லா லிஃப்ட்கள் வீடுகளுக்கு ஏற்றவாறு அமைதியாகவும், அழகாகவும் வடிவமைக்கப்பட்டுள்ளன.',
-          'Passenger Lift': 'எங்கள் பாசஞ்சர் லிஃப்ட்கள் அடுக்குமாடி குடியிருப்புகள் மற்றும் வணிக கட்டிடங்களுக்கு பாதுகாப்பாகவும் வசதியாகவும் வடிவமைக்கப்பட்டுள்ளன.',
-          'Hospital / Stretcher Lift': 'மருத்துவமனை லிஃப்ட்கள் நோயாளிகள் மற்றும் ஸ்ட்ரெச்சர்களை பாதுகாப்பாக கொண்டு செல்ல அகலமான கதவுகளுடன் வடிவமைக்கப்பட்டுள்ளன.',
-          'Goods / Freight Lift': 'பொருட்கள் மற்றும் சரக்குகளை கொண்டு செல்ல எங்கள் கூட்ஸ் லிஃப்ட்கள் வலுவாக வடிவமைக்கப்பட்டுள்ளன.',
-          'Modernisation': 'பழைய லிஃப்ட்களை நவீன கண்ட்ரோல் மற்றும் பாதுகாப்பு அம்சங்களுடன் நாங்கள் மேம்படுத்துகிறோம்.'
+          'Home and Villa Lift': 'எங்க ஹோம் மற்றும் வில்லா லிஃப்ட் ரொம்ப அமைதியாவும் ஸ்மூத்தாவும் இருக்கும். உங்க வீட்டு இடத்துக்கு ஏத்த மாதிரி அழகா டிசைன் பண்ணி தருவோம்.',
+          'Passenger Lift': 'அபார்ட்மென்ட் மற்றும் ஆபீஸுக்கு ஏத்த பாசஞ்சர் லிஃப்ட். வேகமாவும் பாதுகாப்பாவும் இருக்கும்.',
+          'Hospital and Stretcher Lift': 'மருத்துவமனை லிஃப்ட் அகலமான கதவுகளோட இருக்கும். பேஷண்ட் மற்றும் ஸ்ட்ரெச்சரை ஈஸியா கொண்டு போகலாம்.',
+          'Goods and Freight Lift': 'பொருட்களை ஏத்த இறக்க ரொம்ப ஸ்ட்ராங்கான கூட்ஸ் லிஃப்ட். உங்க எடைக்கு ஏத்த மாதிரி செஞ்சு தருவோம்.',
+          'Modernisation': 'பழைய லிஃப்ட் இருந்தா, அதை புது கண்ட்ரோல் மற்றும் பாதுகாப்பு வசதிகளோட மாடர்னா அப்டேட் பண்ணி தருவோம்.'
         }
       }
     };
@@ -185,11 +185,19 @@
       return voices[0] || null;
     }
 
-    function formatForSpeech(text) {
+        function formatForSpeech(text) {
+      var isTamil = lang === 'ta';
       return String(text || '')
-        .replace(/[\u{1F300}-\u{1FAFF}]/gu, '') // strip emojis so voice doesn't read them
+        .replace(/[\u{1F300}-\u{1FAFF}]/gu, '') // strip emojis
+        .replace(/\s*\/\s*/g, isTamil ? ' அல்லது ' : ' or ') // never say "slash"
+        .replace(/\s*—\s*/g, ', ')
+        .replace(/\s*-\s*/g, ', ')
+        .replace(/[()]/g, ', ')
         .replace(/•/g, ', ')
+        .replace(/\bAMC\b/g, isTamil ? 'ஏ எம் சி' : 'A M C')
+        .replace(/\bG\+(\d+)/gi, isTamil ? 'கிரவுண்ட் பிளஸ் $1' : 'ground plus $1')
         .replace(/\n+/g, '. ')
+        .replace(/,\s*\./g, '.')
         .replace(/\s{2,}/g, ' ')
         .trim();
     }
