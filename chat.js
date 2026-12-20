@@ -32,7 +32,7 @@
     var voiceOutEnabled = voiceEnabled;
     var history = [];
     var cachedVoices = [];
-    var savedPhones = {}; // Per-conversation lock to arrest duplicate Google Sheet entries
+    var savedPhones = {};
     var recognition = null;
     var isListening = false;
 
@@ -46,13 +46,12 @@
     };
 
     var SYSTEM_PROMPT = [
-      'You are Tekton AI, a warm, human-like assistant for Tekton Elevators.',
-      'Reply in the exact language the user uses (English, Tamil, Tanglish, Kannada or Kanglish).',
-      'STRICT BREVITY: Keep EVERY reply to 1-2 very short, natural sentences. Do NOT list finishes, codes (IS 17900), sensors, or technical details unless the user specifically asks about them.',
-      'LEAD COLLECTION ORDER: Ask for ONLY ONE missing detail at a time in this exact order:',
-      '1) Name, 2) Mobile Number, 3) Location, 4) No. of Floors, 5) Type of Building (home/apartment/commercial/hospital), 6) Shaft size available OR passenger capacity needed.',
-      'Once all 6 are collected, thank them warmly and stop asking.',
-      'If the user declines to share details or asks for a number, smile warmly and share Sales ' + phoneDisplay + ' and Service ' + servicePhoneDisplay + '.',
+      'You are Tekton AI, a warm, human-like assistant for Tekton Elevators (Kovilpatti, Tenkasi, Tiruchirappalli, Chennai, Bengaluru).',
+      'Reply in the exact language and script the user uses (English, Tamil, Tanglish, Kannada, or Kanglish).',
+      'STRICT BREVITY: Keep EVERY reply to 1-2 short, natural sentences. Do NOT dump safety codes (IS 17900), sensors, finishes, or specs unless the user explicitly asks.',
+      'EXACT LEAD ORDER: Collect missing details one at a time in this order: 1) Name, 2) Mobile Number, 3) Location, 4) No. of Floors, 5) Type of Building (home/apartment/commercial/hospital), 6) Shaft size available OR passenger capacity needed.',
+      'Once all 6 are captured, thank them warmly and stop asking for more details.',
+      'If the user refuses to share details or asks for a number, smile warmly and share Sales ' + phoneDisplay + ' and Service ' + servicePhoneDisplay + '.',
       'Never quote fixed prices or use profanity.',
       'Return ONLY valid JSON: {"reply":"...","followUps":["..."],"lead":{"name":"","mobile":"","location":"","floors":"","buildingType":"","shaftOrCapacity":""}}'
     ].join(' ');
@@ -78,7 +77,7 @@
 
     function mergeLead(patch) {
       if (!patch || typeof patch !== 'object') return;
-      ['name', 'location', 'requirement', 'capacity', 'floors'].forEach(function (k) {
+      ['name', 'location', 'floors', 'buildingType', 'shaftOrCapacity'].forEach(function (k) {
         var val = String(patch[k] || '').trim();
         if (val) lead[k] = val;
       });
@@ -119,7 +118,8 @@
       var prefix = targetLang.slice(0, 2).toLowerCase();
       return (
         cachedVoices.find(function (v) {
-          return String(v.lang || '').toLowerCase() === targetLang.toLowerCase() && /google|natural|neural|india/i.test(v.name || '');
+          return String(v.lang || '').toLowerCase() === targetLang.toLowerCase() &&
+            /natural|neural|google|india|heera|ravi|priya|pallavi/i.test(v.name || '');
         }) ||
         cachedVoices.find(function (v) {
           return String(v.lang || '').toLowerCase() === targetLang.toLowerCase();
@@ -136,19 +136,27 @@
       refreshVoices();
       var clean = String(text)
         .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+        .replace(/\+91\s*/g, '')
         .replace(/\s*\/\s*/g, lang === 'ta' ? ' அல்லது ' : (lang === 'kn' ? ' ಅಥವಾ ' : ' or '))
         .replace(/\bAMC\b/gi, lang === 'ta' ? 'ஏ எம் சி' : 'A M C')
         .trim();
       if (!clean) return;
+
       stopSpeech();
-      var u = new SpeechSynthesisUtterance(clean);
+      var parts = clean.match(/[^.!?]+[.!?]*/g) || [clean];
       var target = lang === 'ta' ? 'ta-IN' : (lang === 'kn' ? 'kn-IN' : 'en-IN');
       var match = pickVoice(target);
-      if (match) u.voice = match;
-      u.lang = match ? match.lang : target;
-      u.rate = 1.02;
-      u.pitch = 1.02;
-      window.speechSynthesis.speak(u);
+
+      parts.forEach(function (sentence) {
+        var s = sentence.trim();
+        if (!s) return;
+        var u = new SpeechSynthesisUtterance(s);
+        if (match) u.voice = match;
+        u.lang = match ? match.lang : target;
+        u.rate = 0.98;
+        u.pitch = 1.0;
+        window.speechSynthesis.speak(u);
+      });
     }
 
     function appendMessage(role, text, shouldSpeak) {
@@ -201,8 +209,8 @@
             clientPhone: lead.mobile,
             siteLocation: lead.location,
             floors: lead.floors,
-            requirement: lead.requirement,
-            capacity: lead.capacity
+            buildingType: lead.buildingType,
+            shaftOrCapacity: lead.shaftOrCapacity
           })
         });
         if (!res.ok) delete savedPhones[normPhone];
