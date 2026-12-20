@@ -256,27 +256,53 @@
       }
     }
 
-    /* ------------------------------------------------------------
+    /    /* ------------------------------------------------------------
        OPEN / CLOSE
        ------------------------------------------------------------ */
 
+    var openDoorTimer = null;
+    var focusTimer = null;
+    var welcomeTimer = null;
+    var closeHideTimer = null;
+
+    function clearChatTimers() {
+      if (openDoorTimer) { window.clearTimeout(openDoorTimer); openDoorTimer = null; }
+      if (focusTimer) { window.clearTimeout(focusTimer); focusTimer = null; }
+      if (welcomeTimer) { window.clearTimeout(welcomeTimer); welcomeTimer = null; }
+      if (closeHideTimer) { window.clearTimeout(closeHideTimer); closeHideTimer = null; }
+    }
+
     function openChat() {
+      clearChatTimers();
+
+      var alreadyOpen = modal.classList.contains('is-active');
+
+      modal.style.removeProperty('display');
       modal.classList.add('is-active');
       modal.setAttribute('aria-hidden', 'false');
-      modal.classList.remove('doors-open');
 
-      window.setTimeout(function () {
+      if (!alreadyOpen) {
+        modal.classList.remove('doors-open');
+        void modal.offsetWidth; // force reflow so CSS transition reliably runs
+        openDoorTimer = window.setTimeout(function () {
+          modal.classList.add('doors-open');
+        }, 120);
+      } else {
         modal.classList.add('doors-open');
-      }, 120);
+      }
 
-      window.setTimeout(function () {
-        input.focus();
+      focusTimer = window.setTimeout(function () {
+        if (input && !input.disabled && modal.classList.contains('is-active')) {
+          input.focus();
+        }
       }, 950);
 
       if (!welcomeShown) {
         welcomeShown = true;
 
-        window.setTimeout(function () {
+        welcomeTimer = window.setTimeout(function () {
+          if (!modal.classList.contains('is-active')) return;
+
           appendMessage(
             'bot',
             'Warm wishes from Tekton Elevators.',
@@ -294,14 +320,17 @@
     }
 
     function closeChat() {
+      clearChatTimers();
       stopSpeech();
+
       modal.classList.remove('doors-open');
 
-      window.setTimeout(function () {
+      closeHideTimer = window.setTimeout(function () {
         modal.classList.remove('is-active');
         modal.setAttribute('aria-hidden', 'true');
       }, 850);
     }
+
 
     /* ------------------------------------------------------------
        MENUS
