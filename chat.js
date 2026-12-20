@@ -32,7 +32,7 @@
     var voiceOutEnabled = voiceEnabled;
     var history = [];
     var cachedVoices = [];
-    var savedPhones = {};
+    var lastSentLeadKey = '';
     var recognition = null;
     var isListening = false;
 
@@ -194,28 +194,35 @@
     async function maybeSaveLead() {
       if (!proxyUrl || !lead.name || !lead.mobile) return;
       var normPhone = String(lead.mobile).replace(/\D/g, '').slice(-10);
-      if (normPhone.length !== 10 || savedPhones[normPhone]) return;
-      savedPhones[normPhone] = true;
+      if (normPhone.length !== 10) return;
+
+      var payload = {
+        action: 'lead',
+        sheetSource: 'Drawing_Leads',
+        language: lang,
+        clientName: lead.name,
+        clientPhone: '+91' + normPhone,
+        siteLocation: lead.location,
+        floors: lead.floors,
+        buildingType: lead.buildingType,
+        shaftOrCapacity: lead.shaftOrCapacity
+      };
+
+      var payloadKey = JSON.stringify(payload);
+      if (payloadKey === lastSentLeadKey) return;
+
+      var prevKey = lastSentLeadKey;
+      lastSentLeadKey = payloadKey;
 
       try {
         var res = await fetch(proxyUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'lead',
-            sheetSource: 'Drawing_Leads',
-            language: lang,
-            clientName: lead.name,
-            clientPhone: lead.mobile,
-            siteLocation: lead.location,
-            floors: lead.floors,
-            buildingType: lead.buildingType,
-            shaftOrCapacity: lead.shaftOrCapacity
-          })
+          body: payloadKey
         });
-        if (!res.ok) delete savedPhones[normPhone];
+        if (!res.ok) lastSentLeadKey = prevKey;
       } catch (e) {
-        delete savedPhones[normPhone];
+        lastSentLeadKey = prevKey;
         console.error('Lead save failed:', e);
       }
     }
