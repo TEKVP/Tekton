@@ -8,6 +8,7 @@
   function initTektonChat() {
     var config = window.TEKTON_CHAT || {};
     var proxyUrl = String(config.proxyUrl || '').trim();
+    var bridgeKey = String(config.bridgeKey || 'Tekton@8131').trim();
     var specsPageUrl = String(config.specsPageUrl || '#specifications').trim();
     var maxChars = Number(config.maxChars || 800);
     var voiceEnabled = config.voiceEnabled !== false;
@@ -33,12 +34,14 @@
     var history = [];
     var cachedVoices = [];
     var lastSentLeadKey = '';
+    var sessionId = 'chat-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
     var recognition = null;
     var isListening = false;
 
     var lead = {
       name: '',
       mobile: '',
+      email: '',
       location: '',
       floors: '',
       buildingType: '',
@@ -53,7 +56,7 @@
       'Once all 6 are captured, thank them warmly and stop asking for more details.',
       'If the user refuses to share details or asks for a number, smile warmly and share Sales ' + phoneDisplay + ' and Service ' + servicePhoneDisplay + '.',
       'Never quote fixed prices or use profanity.',
-      'Return ONLY valid JSON: {"reply":"...","followUps":["..."],"lead":{"name":"","mobile":"","location":"","floors":"","buildingType":"","shaftOrCapacity":""}}'
+      'Return ONLY valid JSON: {"reply":"...","followUps":["..."],"lead":{"name":"","mobile":"","email":"","location":"","floors":"","buildingType":"","shaftOrCapacity":""}}'
     ].join(' ');
 
     function getTimeGreeting() {
@@ -75,6 +78,11 @@
       return /^[6-9]\d{9}$/.test(digits) ? '+91' + digits : '';
     }
 
+    function extractEmail(text) {
+      var match = String(text || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+      return match ? match[0].toLowerCase() : '';
+    }
+
     function mergeLead(patch) {
       if (!patch || typeof patch !== 'object') return;
       ['name', 'location', 'floors', 'buildingType', 'shaftOrCapacity'].forEach(function (k) {
@@ -83,6 +91,8 @@
       });
       var phone = extractPhone(patch.mobile || patch.clientPhone || '');
       if (phone) lead.mobile = phone;
+      var email = extractEmail(patch.email || patch.clientEmail || '');
+      if (email) lead.email = email;
       if (patch.clientName && !lead.name) lead.name = String(patch.clientName).trim();
       if (patch.siteLocation && !lead.location) lead.location = String(patch.siteLocation).trim();
     }
@@ -191,24 +201,57 @@
       log.scrollTop = log.scrollHeight;
     }
 
-    async function maybeSaveLead() {
-      if (!proxyUrl || !lead.name || !lead.mobile) return;
-      var normPhone = String(lead.mobile).replace(/\D/g, '').slice(-10);
-      if (normPhone.length !== 10) return;
+    function buildTranscriptSummary() {
+      var recent = history.slice(-6).map(function (m) {
+        return (m.role === 'user' ? 'Customer' : 'AI') + ': ' + String(m.content || '').slice(0, 140);
+      });
+      return recent.join(' | ');
+    }
 
-      var payload = {
-        action: 'lead',
-        sheetSource: 'Drawing_Leads',
-        language: lang,
-        clientName: lead.name,
-        clientPhone: '+91' + normPhone,
-        siteLocation: lead.location,
-        floors: lead.floors,
-        buildingType: lead.buildingType,
-        shaftOrCapacity: lead.shaftOrCapacity
+    async function maybeSaveLead() {
+      if (!proxyUrl) return;
+      var normPhone = String(lead.mobile || '').replace(/\D/g, '').slice(-10);
+      var cleanEmail = extractEmail(lead.email);
+      if (normPhone.length !== 10 && !cleanEmail) return;
+
+      var leadObj = {
+        customerName: lead.name || 'Website Visitor',
+        companyOrProject: lead.buildingType ? (lead.buildingType + ' - ' + (lead.location || 'Site')) : (lead.location || ''),
+        phone: normPhone.length === 10 ? '+91' + normPhone : '',
+        email: cleanEmail,
+        city: lead.location || '',
+        source: 'Website AI Chat',
+        status: 'New',
+        priority: 'High',
+        liftType: lead.buildingType || 'Home Lift',
+        floors: lead.floors || 'TBD',
+        capacity: lead.shaftOrCapacity || 'TBD',
+        shaftDimensions: lead.shaftOrCapacity || '',
+        transcriptSummary: buildTranscriptSummary()
       };
 
-      var payloadKey = JSON.stringify(payload);
+      var payload = {
+        key: bridgeKey,
+        action: 'ai_chat',
+        sessionId: sessionId,
+        language: lang,
+        lead: leadObj,
+        audit: {
+          action: 'Captured',
+          summary: 'Captured via Website AI Chat (' + sessionId + ')',
+          changedBy: 'AI Chat Assistant',
+          source: 'Website AI Chat'
+        }
+      };
+
+      var payloadKey = JSON.stringify({
+        phone: normPhone,
+        email: cleanEmail,
+        name: leadObj.customerName,
+        city: leadObj.city,
+        floors: leadObj.floors,
+        shaft: leadObj.shaftDimensions
+      });
       if (payloadKey === lastSentLeadKey) return;
 
       var prevKey = lastSentLeadKey;
@@ -218,7 +261,7 @@
         var res = await fetch(proxyUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: payloadKey
+          body: JSON.stringify(payload)
         });
         if (!res.ok) lastSentLeadKey = prevKey;
       } catch (e) {
@@ -233,6 +276,8 @@
 
       var directPhone = extractPhone(userText);
       if (directPhone && !lead.mobile) lead.mobile = directPhone;
+      var directEmail = extractEmail(userText);
+      if (directEmail && !lead.email) lead.email = directEmail;
 
       if (!proxyUrl) {
         appendMessage('bot', 'Set window.TEKTON_CHAT.proxyUrl to your Apps Script URL.');
@@ -243,7 +288,9 @@
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
+          key: bridgeKey,
           action: 'chat',
+          sessionId: sessionId,
           message: userText,
           systemPrompt: SYSTEM_PROMPT,
           language: lang,
